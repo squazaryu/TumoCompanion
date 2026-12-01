@@ -29,6 +29,6 @@ for bad in [
 }
 for value in 0...255 {
     let valid = [0, 5, 10, 15, 30, 60].contains(value)
-    precondition((try? FlipperPanelWire.cycle(session: "1234ABCD", expected: 0, value: value)) != nil == valid)
+    precondition(((try? FlipperPanelWire.cycle(session: "1234ABCD", expected: 0, value: value)) != nil) == valid)
 }
 print("Flipper panel model and wire cases passed")
