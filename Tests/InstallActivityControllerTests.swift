@@ -20,16 +20,36 @@ final class InstallActivityControllerTests: XCTestCase {
         XCTAssertEqual(client.updates.last?.state.stage, .installing)
         XCTAssertEqual(client.updates.last?.state.display.counter, "1 / 2 files")
         await controller.stop(completed: 1, total: 2)
+        let priorUpdates = client.updates.count
         controller.start(total: 0, title: "New", stage: .downloading, unit: .bytes)
         let currentDownload = controller.byteProgress(stage: .downloading, detail: "new.zip")
         oldDownload(10_000, 10_000)
         currentDownload(500, 2_000)
         await settle()
-        XCTAssertEqual(client.sessions[1].updateCount, 1)
+        let newUpdates = client.updates.dropFirst(priorUpdates)
+        XCTAssertFalse(newUpdates.isEmpty)
+        XCTAssertTrue(newUpdates.allSatisfy {
+            $0.state.detail == "new.zip" && $0.state.stage == .downloading && $0.state.current <= 500
+        })
         XCTAssertEqual(client.updates.last?.state.detail, "new.zip")
         XCTAssertEqual(client.updates.last?.state.progressText, "25%")
         await controller.stop(completed: 500, total: 2_000)
         XCTAssertEqual(client.ends.last?.payload.state.unit, .bytes)
+    }
+
+    func testNextArchiveRejectsLateProgressFromPriorArchiveInSameRun() async {
+        let client = RecordingActivityClient()
+        let controller = InstallActivityController(client: client, progressInterval: 0, heartbeatInterval: 0)
+        controller.start(total: 0, stage: .downloading, unit: .bytes)
+        let base = controller.byteProgress(stage: .downloading, detail: "base.zip")
+        let extra = controller.byteProgress(stage: .downloading, detail: "extra.zip")
+        base(90, 100)
+        extra(10, 100)
+        await settle()
+        XCTAssertFalse(client.updates.isEmpty)
+        XCTAssertTrue(client.updates.allSatisfy { $0.state.detail == "extra.zip" })
+        XCTAssertEqual(client.updates.last?.state.progressText, "10%")
+        await controller.stop(completed: 10, total: 100)
     }
 
     private func settle() async {

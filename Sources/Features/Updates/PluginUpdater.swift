@@ -1978,6 +1978,8 @@ final class PluginUpdater: ObservableObject {
         guard transactionGate.begin() else { return }
         defer { transactionGate.end() }
         let previousPhase = phase
+        let live = InstallActivityController()
+        live.start(total: 0, title: "Community Pack", stage: .preparing, unit: .indeterminate)
         do {
             phase = .fetching
             let (nextTag, assets) = try await latestRelease()
@@ -1990,7 +1992,10 @@ final class PluginUpdater: ObservableObject {
             var archiveSHA256: [String: String] = [:]
             for (pack, name) in [("base", "all-the-apps-base.zip"), ("extra", "all-the-apps-extra.zip")] {
                 guard let asset = assets[name] else { continue }
-                let url = try await download(asset, to: "atp-\(pack).zip")
+                let report = live.byteProgress(stage: .downloading, detail: name)
+                let url = try await download(asset, to: "atp-\(pack).zip", progress: report)
+                live.update(current: 0, total: 0, detail: "Checking \(name)",
+                            stage: .verifying, unit: .indeterminate)
                 downloadedPacks.append((pack, url))
                 archiveSHA256[pack] = try sha256(url)
                 let extracted = try extractManifest(zipURL: url, pack: pack)
@@ -2066,13 +2071,16 @@ final class PluginUpdater: ObservableObject {
             }
             await refreshCleanupAssessments()
             await validateCompatibility()
+            await live.succeed(completed: 1, total: 1, detail: "Community catalog ready")
         } catch {
             if UpdateTaskCancellation.isCancellation(error) {
+                await live.stop(completed: 0, total: 0, detail: "Download stopped")
                 phase = previousPhase
                 return
             }
             ulog.error("check failed: \(error.localizedDescription, privacy: .public)")
             phase = .failed(error.localizedDescription)
+            await live.fail(completed: 0, total: 0, detail: error.localizedDescription)
         }
     }
 
@@ -2687,7 +2695,7 @@ final class PluginUpdater: ObservableObject {
 
         let live = InstallActivityController()
         let transferReporter = TransferActivityReporter(channel: channel)
-        live.start(total: selected.count)
+        live.start(total: selected.count, title: "Community Apps", stage: .installing, unit: .files)
         // Give FAB2 a moment to finish negotiating after the link reaches
         // .ready before arming the on-device indicator — closes the small
         // ready -> FAB2-negotiated gap that could otherwise drop transfer_begin
@@ -3255,11 +3263,14 @@ final class PluginUpdater: ObservableObject {
         else { UserDefaults.standard.removeObject(forKey: manualReleaseTagKey) }
     }
 
-    private func download(_ url: URL, to name: String) async throws -> URL {
+    private func download(
+        _ url: URL, to name: String, progress: (@Sendable (Int64, Int64) -> Void)? = nil
+    ) async throws -> URL {
 #if DEBUG
         if let local = testingDownloads[url] { return local }
 #endif
-        let (tmp, _) = try await URLSession.shared.download(from: url)
+        let delegate = progress.map { InstallDownloadProgressDelegate(report: $0) }
+        let (tmp, _) = try await URLSession.shared.download(from: url, delegate: delegate)
         let dest = FileManager.default.temporaryDirectory.appendingPathComponent(name)
         try? FileManager.default.removeItem(at: dest)
         try FileManager.default.moveItem(at: tmp, to: dest)

@@ -142,6 +142,7 @@ final class InstallActivityController {
     private var inFlightUpdate: Task<Void, Never>?
     private var inFlightUpdateID: UUID?
     private var heartbeatTask: Task<Void, Never>?
+    private var byteProgressScope: UUID?
 
     init() {
         client = ActivityKitInstallActivityClient()
@@ -176,17 +177,23 @@ final class InstallActivityController {
         }
     }
 
-    func start(total: Int, title: String = "Installing plugins") {
+    func start(
+        total: Int, title: String = "Community Apps",
+        stage: InstallProgressStage = .installing, unit: InstallProgressUnit = .files
+    ) {
         guard lifecycle == .idle || lifecycle == .ended else { return }
 
         lifecycle = .running
         runID = UUID()
+        byteProgressScope = nil
         nextFlushDate = .distantPast
         let state = InstallActivityAttributes.ContentState(
             current: 0,
             total: total,
             detail: "Starting…",
-            phase: .running
+            phase: .running,
+            unit: unit,
+            stage: stage
         )
         latestState = state
         session = client.start(title: title, payload: runningPayload(for: state))
@@ -195,17 +202,49 @@ final class InstallActivityController {
 
     /// Records only the newest progress state. At most one ActivityKit update is
     /// active, and no more than one starts per `progressInterval`.
-    func update(current: Int, total: Int, detail: String) {
+    func update(
+        current: Int, total: Int, detail: String,
+        stage: InstallProgressStage? = nil, unit: InstallProgressUnit? = nil
+    ) {
         guard lifecycle == .running else { return }
+        let nextStage = stage ?? latestState?.stage ?? .installing
+        let nextUnit = unit ?? latestState?.unit ?? .work
+        if nextStage != latestState?.stage || nextUnit != latestState?.unit {
+            byteProgressScope = nil
+        }
         let state = InstallActivityAttributes.ContentState(
             current: current,
             total: total,
             detail: Self.shortDetail(detail),
-            phase: .running
+            phase: .running,
+            unit: nextUnit,
+            stage: nextStage
         )
         latestState = state
         pendingState = state
         scheduleFlushIfNeeded(for: runID)
+    }
+
+    /// A download/write callback belongs to this run AND this phase/file. A late
+    /// URLSession or BLE block cannot regress a later phase or a replacement run.
+    func byteProgress(
+        stage: InstallProgressStage, detail: String, initial: Int64 = 0, total: Int64 = 0,
+        onUpdate: (@MainActor @Sendable (Int64, Int64) -> Void)? = nil
+    ) -> @Sendable (Int64, Int64) -> Void {
+        update(current: Int(clamping: initial), total: Int(clamping: total), detail: detail,
+               stage: stage, unit: .bytes)
+        let scope = UUID()
+        let run = runID
+        byteProgressScope = scope
+        return { [weak self] written, expected in
+            Task { @MainActor in
+                guard let self, self.lifecycle == .running, self.runID == run,
+                      self.byteProgressScope == scope else { return }
+                self.update(current: Int(clamping: written), total: Int(clamping: expected),
+                            detail: detail, stage: stage, unit: .bytes)
+                onUpdate?(max(0, written), max(0, expected))
+            }
+        }
     }
 
     func succeed(completed: Int, total: Int, detail: String = "Completed") async {
@@ -261,6 +300,7 @@ final class InstallActivityController {
         // overtake the terminal state, even while an ActivityKit update is in flight.
         lifecycle = .ending
         runID = UUID()
+        byteProgressScope = nil
         pendingState = nil
         flushTask?.cancel()
         flushTask = nil
@@ -280,7 +320,9 @@ final class InstallActivityController {
             current: completed,
             total: total,
             detail: Self.shortDetail(detail),
-            phase: phase
+            phase: phase,
+            unit: latestState?.unit ?? .work,
+            stage: latestState?.stage ?? .installing
         )
         let session = session
         self.session = nil

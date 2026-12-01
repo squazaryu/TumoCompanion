@@ -18,13 +18,14 @@ private let accent = Color.orange
 struct InstallLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: InstallActivityAttributes.self) { context in
-            lockScreen(context)
+            InstallActivityCard(title: context.attributes.title, state: context.state, isStale: context.isStale)
+                .environment(\.colorScheme, .dark)
                 .activityBackgroundTint(Color.black.opacity(0.72))
                 .activitySystemActionForegroundColor(accent)
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    activityIcon(context.state)
+                    InstallActivityStatusIcon(state: context.state)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     Text(context.state.progressText)
@@ -38,95 +39,21 @@ struct InstallLiveActivity: Widget {
                             .font(.caption)
                             .fontWeight(.semibold)
                             .lineLimit(1)
-                        progress(context.state)
-                        Text(detailText(context))
-                            .font(.caption2)
-                            .foregroundStyle(context.isStale ? .orange : .secondary)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
+                        InstallActivityProgressBody(state: context.state, isStale: context.isStale)
                     }
                 }
             } compactLeading: {
-                activityIcon(context.state)
+                InstallActivityStatusIcon(state: context.state)
             } compactTrailing: {
                 Text(context.state.compactProgressText)
                     .font(.caption2)
                     .monospacedDigit()
+                    .lineLimit(1)
             } minimal: {
-                activityIcon(context.state)
+                InstallActivityStatusIcon(state: context.state)
             }
             .keylineTint(accent)
         }
     }
 
-    private func lockScreen(
-        _ context: ActivityViewContext<InstallActivityAttributes>
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 7) {
-            HStack(spacing: 8) {
-                activityIcon(context.state)
-                Text(context.attributes.title)
-                    .font(.headline)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.78)
-                Spacer(minLength: 8)
-                Text(context.state.progressText)
-                    .font(.subheadline)
-                    .fontWeight(.semibold)
-                    .monospacedDigit()
-            }
-            progress(context.state)
-            Text(detailText(context))
-                .font(.caption)
-                .foregroundStyle(context.isStale ? .orange : .secondary)
-                .lineLimit(1)
-                .truncationMode(.middle)
-        }
-        .padding()
-    }
-
-    @ViewBuilder
-    private func activityIcon(
-        _ state: InstallActivityAttributes.ContentState
-    ) -> some View {
-        switch state.phase {
-        case .running:
-            Image(systemName: "square.and.arrow.down")
-                .foregroundStyle(accent)
-            case .succeeded:
-                Image(systemName: "checkmark.circle.fill")
-                    .foregroundStyle(.green)
-            case .completedWithIssues:
-                Image(systemName: "exclamationmark.circle.fill")
-                    .foregroundStyle(.orange)
-            case .failed:
-            Image(systemName: "exclamationmark.triangle.fill")
-                .foregroundStyle(.red)
-        case .stopped:
-            Image(systemName: "stop.circle.fill")
-                .foregroundStyle(.orange)
-        }
-    }
-
-    @ViewBuilder
-    private func progress(
-        _ state: InstallActivityAttributes.ContentState
-    ) -> some View {
-        if state.phase == .running {
-            ProgressView(value: state.fraction)
-                .tint(accent)
-        } else {
-            ProgressView(value: state.fraction)
-                .tint(state.phase == .succeeded ? .green : .orange)
-        }
-    }
-
-    private func detailText(
-        _ context: ActivityViewContext<InstallActivityAttributes>
-    ) -> String {
-        if context.isStale, context.state.phase == .running {
-            return "Waiting for TumoCompanion…"
-        }
-        return context.state.detail
-    }
 }

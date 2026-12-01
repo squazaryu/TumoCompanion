@@ -39,6 +39,7 @@
 		27599EE38999934EC1A45783 /* SberCloud.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76878DEC8BC405158A23294C /* SberCloud.swift */; };
 		286D5E6F077478422471B1C8 /* SettingsDetailViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E05C1F177E08CDFD7315A24 /* SettingsDetailViews.swift */; };
 		28702C890E2997A5A584C813 /* GitHubCredentials.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D35965EF8F66DCC57BE7E33 /* GitHubCredentials.swift */; };
+		2B282E15D5017875FB793447 /* InstallDownloadProgressDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E286131988CB5B28CEEF30B /* InstallDownloadProgressDelegate.swift */; };
 		2B45A22CD9A1C8B210BE241C /* UnleashedShared.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B269822737BE205267576415 /* UnleashedShared.framework */; };
 		2C1A09E010546B67BD7C5DE7 /* TumoflipCatalogIndex.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E6ED0B4F3EAE93733349EEA /* TumoflipCatalogIndex.swift */; };
 		2C2CD7524360C29B07886293 /* TumoNet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3AA09E6B23CF0D4774C8E449 /* TumoNet.swift */; };
@@ -69,6 +70,7 @@
 		3F1DCB3E5EF8FCC74E1171A8 /* FieldWorkflowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 778F9FF35D706EB99D3AB208 /* FieldWorkflowTests.swift */; };
 		3FFE12E9A014C7F05D300AAB /* MarauderResultViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52741A242FCEED74C342D4D6 /* MarauderResultViews.swift */; };
 		4068F2AA1750F5702F607618 /* InstallProgressDisplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 562F2A77367A6A39A2DCB54A /* InstallProgressDisplay.swift */; };
+		41BA928BAE73B78D24431F1F /* InstallActivityCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58A2D25DB687C372C156D2E0 /* InstallActivityCard.swift */; };
 		41E926FF08644F751DB96360 /* DeviceInfoViewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2530743A4F45B32311FB1951 /* DeviceInfoViewTests.swift */; };
 		4298C8A3BCCFB5D2E6F4E83D /* FieldReportRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEFD7CF607163F153E4EDE81 /* FieldReportRepository.swift */; };
 		4478E7C41C97FB90F553A441 /* PortableObject.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B35357214B456CCB56DCED6 /* PortableObject.swift */; };
@@ -149,6 +151,7 @@
 		8A3D3C8FB0D3E6169E243B15 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9183EF8E1FF8617A2B48EA8 /* Theme.swift */; };
 		8AAAFB628D23BAFFA836BE80 /* ESP32UpdaterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B87192747729E361050D9378 /* ESP32UpdaterTests.swift */; };
 		8ACA5831BF73ED87F38E3DEB /* FieldWorkflowDevice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4592AAF9F82ADC9BCF56E7F3 /* FieldWorkflowDevice.swift */; };
+		8B17496159CC4B2ECF1D3931 /* InstallActivityCardTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08E77DE60A0CC942DD705BBA /* InstallActivityCardTests.swift */; };
 		8B2CC56FC09F0AD9CBB1E412 /* ConnectionMonitorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0D8E6618EDCB0A85BA0F207 /* ConnectionMonitorTests.swift */; };
 		8B88F99420AD227094FE7801 /* ManagedPackageRequirementsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80C175631E2564AF57CEFFCC /* ManagedPackageRequirementsTests.swift */; };
 		8EE9E433B7D1521E0FB5A5E8 /* FieldReportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E48737138DA3059F0538ACE5 /* FieldReportTests.swift */; };
@@ -325,6 +328,7 @@
 		060ADE490FA2D23EC5416FB6 /* FieldEvidence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FieldEvidence.swift; sourceTree = "<group>"; };
 		06F011FAE4BA71D89C6B83AC /* RemoteIDTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteIDTests.swift; sourceTree = "<group>"; };
 		0711A5F791B6D248100D3EBD /* ProtocolTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProtocolTests.swift; sourceTree = "<group>"; };
+		08E77DE60A0CC942DD705BBA /* InstallActivityCardTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InstallActivityCardTests.swift; sourceTree = "<group>"; };
 		090EE11AA22E9A2D32CB5FBC /* FilesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilesView.swift; sourceTree = "<group>"; };
 		0BD911DD24B8F7F707E87CE0 /* TumoflipUpdaterView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TumoflipUpdaterView.swift; sourceTree = "<group>"; };
 		0C80C0FD84155F0D33B39D83 /* desktop.pb.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = desktop.pb.swift; sourceTree = "<group>"; };
@@ -396,6 +400,7 @@
 		562F2A77367A6A39A2DCB54A /* InstallProgressDisplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InstallProgressDisplay.swift; sourceTree = "<group>"; };
 		56CC0246CF934A5E59B02502 /* FlipperBLE.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlipperBLE.swift; sourceTree = "<group>"; };
 		57114D9F2BB2FDEAB835D4D2 /* TumoCardNFCSmoke.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TumoCardNFCSmoke.swift; sourceTree = "<group>"; };
+		58A2D25DB687C372C156D2E0 /* InstallActivityCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InstallActivityCard.swift; sourceTree = "<group>"; };
 		5A2D71355CD8F8159A7F08ED /* ConnectionEvidence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionEvidence.swift; sourceTree = "<group>"; };
 		5BED9B32FBAF32014BF4E49E /* DolphinGalleryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DolphinGalleryView.swift; sourceTree = "<group>"; };
 		5D5AA653C25A05CF91F348E8 /* TumoflipManifest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TumoflipManifest.swift; sourceTree = "<group>"; };
@@ -463,6 +468,7 @@
 		9BF873B24AD38F74D287976F /* TumoflipPackageCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TumoflipPackageCatalog.swift; sourceTree = "<group>"; };
 		9C90997591A015CAB64F92E9 /* AppBridgeConsoleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppBridgeConsoleTests.swift; sourceTree = "<group>"; };
 		9D7F2E9465545B42943BBBE2 /* RuntimeDiagnostics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RuntimeDiagnostics.swift; sourceTree = "<group>"; };
+		9E286131988CB5B28CEEF30B /* InstallDownloadProgressDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InstallDownloadProgressDelegate.swift; sourceTree = "<group>"; };
 		9E6ED0B4F3EAE93733349EEA /* TumoflipCatalogIndex.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TumoflipCatalogIndex.swift; sourceTree = "<group>"; };
 		9F44EAAAFED111C3F8C23882 /* ProductPreviewFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProductPreviewFixtures.swift; sourceTree = "<group>"; };
 		A194020E217BBB12FBF38155 /* FieldReportDeviceReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FieldReportDeviceReader.swift; sourceTree = "<group>"; };
@@ -892,6 +898,7 @@
 				FA766CD63AD11289FB5F0DC8 /* GitHubOAuthClientTests.swift */,
 				8D70BBAA6C69E3FCD8488170 /* HomeAssistantDiscoveryTests.swift */,
 				3ECE4D716C1F73A551397D21 /* InstallActivityAttributesTests.swift */,
+				08E77DE60A0CC942DD705BBA /* InstallActivityCardTests.swift */,
 				EFE40D69BB44713828E2399C /* InstallActivityControllerTests.swift */,
 				80C175631E2564AF57CEFFCC /* ManagedPackageRequirementsTests.swift */,
 				8F246F25BA68E90EAD73408E /* MarauderLiveAggregationTests.swift */,
@@ -968,6 +975,7 @@
 				3D35965EF8F66DCC57BE7E33 /* GitHubCredentials.swift */,
 				2462BE494E6F4BA685D1DD95 /* GitHubOAuthClient.swift */,
 				F7DFAFD2A63623B73457A3B2 /* InstallActivityController.swift */,
+				9E286131988CB5B28CEEF30B /* InstallDownloadProgressDelegate.swift */,
 				FBF6B76DF703CE618B8190AC /* ManagedPackageRequirements.swift */,
 				CBA5FCA0F80809900471F32E /* PluginUpdateMonitor.swift */,
 				87F2C64ACDABA1AEFFB7CCD8 /* PluginUpdater.swift */,
@@ -1040,6 +1048,7 @@
 			isa = PBXGroup;
 			children = (
 				1EA9037CE5911F4E4DF8951C /* InstallActivityAttributes.swift */,
+				58A2D25DB687C372C156D2E0 /* InstallActivityCard.swift */,
 				562F2A77367A6A39A2DCB54A /* InstallProgressDisplay.swift */,
 			);
 			path = Shared;
@@ -1367,6 +1376,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				358C8C06E879E7C1C092B49A /* InstallActivityAttributes.swift in Sources */,
+				41BA928BAE73B78D24431F1F /* InstallActivityCard.swift in Sources */,
 				4068F2AA1750F5702F607618 /* InstallProgressDisplay.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -1408,6 +1418,7 @@
 				4657F289AE20F68598CF1F23 /* GitHubOAuthClientTests.swift in Sources */,
 				561C47A5EC74F7DF05D11A2B /* HomeAssistantDiscoveryTests.swift in Sources */,
 				55DF4154B997B215DD5CF9C6 /* InstallActivityAttributesTests.swift in Sources */,
+				8B17496159CC4B2ECF1D3931 /* InstallActivityCardTests.swift in Sources */,
 				3AFC49D5F409F11451DD50AC /* InstallActivityControllerTests.swift in Sources */,
 				8B88F99420AD227094FE7801 /* ManagedPackageRequirementsTests.swift in Sources */,
 				558EF6327C3F312D4C1A26B7 /* MarauderLiveAggregationTests.swift in Sources */,
@@ -1540,6 +1551,7 @@
 				B6DB93E03F6FE5C851F2BD8F /* HomeAssistantDiscovery.swift in Sources */,
 				9D4526D85608E2635C63D0D8 /* HomeLayout.swift in Sources */,
 				3B8F9FDDE4E195CFAB92B2A1 /* InstallActivityController.swift in Sources */,
+				2B282E15D5017875FB793447 /* InstallDownloadProgressDelegate.swift in Sources */,
 				32DECC0F5D2C157C5F95F156 /* InstalledAppsView.swift in Sources */,
 				5FFADBEF4597B3F7A0AD9FAA /* LiveDeckHomeView.swift in Sources */,
 				3A33EB625F256D95748132BB /* LocationProvider.swift in Sources */,

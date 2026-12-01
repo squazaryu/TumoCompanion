@@ -358,11 +358,16 @@ final class FirmwareLibrary: ObservableObject {
         let reporter = TransferActivityReporter(channel: store.channel)
         var activityCompleted = 0
         var activityTotal = 1
+        var activityBytes: Int64 = 0
+        var activityByteTotal: Int64 = 0
+        activity.start(total: 0, title: "Tumoflip firmware", stage: .preparing, unit: .indeterminate)
         do {
-            let archiveData = try await cachedArchive(for: release)
+            let archiveData = try await cachedArchive(for: release, activity: activity)
             try Task.checkCancellation()
             if stopToken.isStopped { throw FirmwareLibraryError.stopped }
             phase = .verifying(version: release.version)
+            activity.update(current: 0, total: 0, detail: "Checking updater SHA-256 and archive",
+                            stage: .verifying, unit: .indeterminate)
             let expected = try await expectedSHA256(for: release)
             guard Self.sha256(archiveData) == expected else {
                 throw FirmwareLibraryError.checksumMismatch
@@ -372,13 +377,15 @@ final class FirmwareLibrary: ObservableObject {
             let ordered = files.filter { $0.name != "update.fuf" } + files.filter { $0.name == "update.fuf" }
             activityTotal = max(1, ordered.count)
             let total = Int64(ordered.reduce(0) { $0 + $1.data.count })
+            activityByteTotal = total
             var completed: Int64 = 0
 
             try? await store.delete(remoteRoot, recursive: true)
             if stopToken.isStopped { throw FirmwareLibraryError.stopped }
             try await store.makeDirectory("/ext/update")
             try await store.makeDirectory(remoteRoot)
-            activity.start(total: ordered.count, title: "Staging Tumoflip firmware")
+            activity.update(current: 0, total: Int(clamping: total), detail: "Starting…",
+                            stage: .staging, unit: .bytes)
             _ = await reporter.prepare()
             reporter.begin("firmware \(release.version)")
             defer { reporter.end() }
@@ -390,13 +397,19 @@ final class FirmwareLibrary: ObservableObject {
                 phase = .staging(
                     version: release.version, file: file.name,
                     doneBytes: completed, totalBytes: total)
-                activity.update(current: index, total: ordered.count, detail: file.name)
                 reporter.progress(file.name, force: true)
                 let base = completed
+                let report = activity.byteProgress(
+                    stage: .staging, detail: file.name, initial: base, total: total
+                ) { [weak self] written, expected in
+                    self?.phase = .staging(version: release.version, file: file.name,
+                                           doneBytes: written, totalBytes: expected)
+                }
                 try await stageFile(
                     file, tempPath: tempPath, finalPath: finalPath,
-                    store: store, release: release, base: base, total: total)
+                    store: store, release: release, base: base, total: total, progress: report)
                 completed += Int64(file.data.count)
+                activityBytes = completed
                 activityCompleted = index + 1
                 if var checkpoint = recoveryStore.load(), checkpoint.id == recoveryID {
                     checkpoint.completed = activityCompleted
@@ -405,15 +418,15 @@ final class FirmwareLibrary: ObservableObject {
                     _ = recoveryStore.save(checkpoint)
                 }
                 activity.update(
-                    current: activityCompleted,
-                    total: ordered.count,
+                    current: Int(clamping: completed),
+                    total: Int(clamping: total),
                     detail: file.name
                 )
             }
 
             await activity.succeed(
-                completed: ordered.count,
-                total: ordered.count,
+                completed: Int(clamping: total),
+                total: Int(clamping: total),
                 detail: "Firmware package staged"
             )
             phase = .done("\(release.version) is ready in Archive > update.")
@@ -421,15 +434,15 @@ final class FirmwareLibrary: ObservableObject {
             try? await store.delete(remoteRoot, recursive: true)
             if UpdateTaskCancellation.isCancellation(error) {
                 await activity.stop(
-                    completed: activityCompleted,
-                    total: activityTotal,
+                    completed: Int(clamping: activityBytes),
+                    total: Int(clamping: activityByteTotal),
                     detail: "Staging stopped"
                 )
                 phase = .ready
             } else {
                 await activity.fail(
-                    completed: activityCompleted,
-                    total: activityTotal,
+                    completed: Int(clamping: activityBytes),
+                    total: Int(clamping: activityByteTotal),
                     detail: error.localizedDescription
                 )
                 phase = .failed(error.localizedDescription)
@@ -444,7 +457,8 @@ final class FirmwareLibrary: ObservableObject {
         store: any DeviceFileStore,
         release: FirmwareRelease,
         base: Int64,
-        total: Int64
+        total: Int64,
+        progress: @escaping @Sendable (Int64, Int64) -> Void
     ) async throws {
         let attempts = store.channel == .ble ? 3 : 1
         var lastError: Error = FirmwareLibraryError.deviceVerifyFailed(file.name)
@@ -459,13 +473,8 @@ final class FirmwareLibrary: ObservableObject {
                 try await store.write(
                     tempPath,
                     data: file.data,
-                    progress: { [weak self] sent in
-                        Task { @MainActor in
-                            guard let self else { return }
-                            self.phase = .staging(
-                                version: release.version, file: file.name,
-                                doneBytes: base + Int64(sent), totalBytes: total)
-                        }
+                    progress: { sent in
+                        progress(base + Int64(min(file.data.count, max(0, sent))), total)
                     },
                     isStopRequested: { [stopToken] in stopToken.isStopped }
                 )
@@ -550,7 +559,9 @@ final class FirmwareLibrary: ObservableObject {
         }
     }
 
-    private func cachedArchive(for release: FirmwareRelease) async throws -> Data {
+    private func cachedArchive(
+        for release: FirmwareRelease, activity: InstallActivityController
+    ) async throws -> Data {
         let directory = try Self.cacheDirectory(for: release)
         let file = directory.appendingPathComponent(release.cacheFileName)
         if let data = try? Data(contentsOf: file),
@@ -559,18 +570,12 @@ final class FirmwareLibrary: ObservableObject {
             return data
         }
 
-        phase = .downloading(version: release.version, fraction: 0)
-        var lastPercent = -1
-        let delegate = FirmwareDownloadProgressDelegate { [weak self] written, expected in
-            guard expected > 0 else { return }
-            let fraction = min(1, Double(written) / Double(expected))
-            let percent = Int(fraction * 100)
-            guard percent != lastPercent else { return }
-            lastPercent = percent
-            Task { @MainActor in
-                self?.phase = .downloading(version: release.version, fraction: fraction)
-            }
+        phase = .downloading(version: release.version, fraction: nil)
+        let report = activity.byteProgress(stage: .downloading, detail: release.cacheFileName) { [weak self] written, expected in
+            self?.phase = .downloading(version: release.version,
+                                      fraction: expected > 0 ? min(1, Double(written) / Double(expected)) : nil)
         }
+        let delegate = InstallDownloadProgressDelegate(report: report)
         let (temporary, _) = try await URLSession.shared.download(from: release.updaterURL, delegate: delegate)
         let data = try Data(contentsOf: temporary)
         guard release.updaterSize <= 0 || Int64(data.count) == release.updaterSize else {
@@ -762,28 +767,4 @@ private extension JSONDecoder {
         decoder.dateDecodingStrategy = .iso8601
         return decoder
     }
-}
-
-private final class FirmwareDownloadProgressDelegate: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
-    private let onProgress: (_ written: Int64, _ expected: Int64) -> Void
-
-    init(_ onProgress: @escaping (_ written: Int64, _ expected: Int64) -> Void) {
-        self.onProgress = onProgress
-    }
-
-    func urlSession(
-        _ session: URLSession,
-        downloadTask: URLSessionDownloadTask,
-        didWriteData bytesWritten: Int64,
-        totalBytesWritten: Int64,
-        totalBytesExpectedToWrite: Int64
-    ) {
-        onProgress(totalBytesWritten, totalBytesExpectedToWrite)
-    }
-
-    func urlSession(
-        _ session: URLSession,
-        downloadTask: URLSessionDownloadTask,
-        didFinishDownloadingTo location: URL
-    ) {}
 }

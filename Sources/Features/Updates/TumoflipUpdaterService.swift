@@ -790,7 +790,7 @@ final class TumoflipUpdater: ObservableObject {
             kind: .packages,
             releaseID: sourceManifest.releaseId,
             completed: 0,
-            total: max(1, selectedPendingFileCount),
+            total: activityTotal,
             detail: "Preparing…"
         ))
         defer { recoveryStore.clear(kind: .packages) }
@@ -883,7 +883,12 @@ final class TumoflipUpdater: ObservableObject {
             }
 
             phase = .downloading
-            let source = try await packageSource()
+            live.start(total: 0, title: "Firmware packages", stage: .downloading, unit: .bytes)
+            let source = try await packageSource(
+                progress: live.byteProgress(stage: .downloading, detail: "tumoflip-packages.zip")
+            )
+            live.update(current: 0, total: 0, detail: "Checking package compatibility",
+                        stage: .verifying, unit: .indeterminate)
             if stopToken.isStopped { throw TumoflipInstallError.cancelled }
 
             // Prepare transfer UI before the final device identity read. From the
@@ -960,7 +965,8 @@ final class TumoflipUpdater: ObservableObject {
                 }
 
                 self.phase = .installing(done: 0, total: activityTotal, file: "Starting…")
-                live.start(total: activityTotal, title: "Installing firmware packages")
+                live.update(current: 0, total: activityTotal, detail: "Starting…",
+                            stage: .installing, unit: .work)
                 transferReporter.begin("firmware packages")
                 defer { transferReporter.end() }
                 let installer = TumoflipInstaller(fs: fs, source: source)
@@ -979,7 +985,8 @@ final class TumoflipUpdater: ObservableObject {
                     }
                     if var checkpoint = recoveryStore.load(), checkpoint.id == recoveryID {
                         checkpoint.completed = done
-                        checkpoint.total = max(1, total / 200)
+                        // Same weighted units on both sides; do not label work as files.
+                        checkpoint.total = max(1, total)
                         checkpoint.detail = file
                         _ = recoveryStore.save(checkpoint)
                     }
@@ -992,7 +999,11 @@ final class TumoflipUpdater: ObservableObject {
                 )
                 return result
             }
-            guard let outcome else { return }
+            guard let outcome else {
+                await live.fail(completed: 0, total: activityTotal,
+                                detail: "Installation was not authorized; nothing written")
+                return
+            }
             switch outcome {
             case .alreadyInstalled:
                 phase = .done("Already installed — nothing to do.")
@@ -1104,7 +1115,8 @@ final class TumoflipUpdater: ObservableObject {
             }
 
             phase = .cleaning(done: 0, total: selection.entries.count, file: "Starting…")
-            live.start(total: selection.entries.count, title: "Cleaning firmware packages")
+            live.start(total: selection.entries.count, title: "Firmware packages",
+                       stage: .cleaning, unit: .files)
             let transferReporter = TransferActivityReporter(channel: channel)
             _ = await transferReporter.prepare()
             transferReporter.begin("firmware package cleanup")
@@ -1345,7 +1357,9 @@ final class TumoflipUpdater: ObservableObject {
 
     /// Download (or reuse) the release package zip. Cached by tag so validation and the
     /// install that follows don't fetch it twice.
-    private func packageSource() async throws -> ZipPackageSource {
+    private func packageSource(
+        progress: (@Sendable (Int64, Int64) -> Void)? = nil
+    ) async throws -> ZipPackageSource {
         guard let manifest else { throw TumoflipInstallError.sourceMissing("manifest") }
         if let cached = cachedSource, cached.releaseId == manifest.releaseId {
             return cached.source
@@ -1357,16 +1371,33 @@ final class TumoflipUpdater: ObservableObject {
             timeoutInterval: 120
         )
         request.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
-        let (tmp, _) = try await URLSession.shared.download(for: request)
-        if let expectedArchiveSHA256 {
-            let archiveData = try Data(contentsOf: tmp)
-            guard TumoflipHash.sha256(archiveData) == expectedArchiveSHA256 else {
-                throw TumoflipInstallError.hashMismatch("tumoflip-packages.zip")
-            }
+        // Compatibility checks can fetch the ZIP before Install is pressed. They
+        // own an activity only when no parent installation supplied its reporter.
+        let downloadActivity = InstallActivityController()
+        if progress == nil {
+            downloadActivity.start(total: 0, title: "Firmware packages", stage: .downloading, unit: .bytes)
         }
-        let source = try ZipPackageSource.load(zipAt: tmp)
-        cachedSource = (manifest.releaseId, source)
-        return source
+        let report = progress ?? downloadActivity.byteProgress(
+            stage: .downloading, detail: "tumoflip-packages.zip")
+        let delegate = InstallDownloadProgressDelegate(report: report)
+        do {
+            let (tmp, _) = try await URLSession.shared.download(for: request, delegate: delegate)
+            downloadActivity.update(current: 0, total: 0, detail: "Checking downloaded package",
+                                     stage: .verifying, unit: .indeterminate)
+            if let expectedArchiveSHA256 {
+                let archiveData = try Data(contentsOf: tmp)
+                guard TumoflipHash.sha256(archiveData) == expectedArchiveSHA256 else {
+                    throw TumoflipInstallError.hashMismatch("tumoflip-packages.zip")
+                }
+            }
+            let source = try ZipPackageSource.load(zipAt: tmp)
+            cachedSource = (manifest.releaseId, source)
+            await downloadActivity.succeed(completed: 1, total: 1, detail: "Package downloaded and checked")
+            return source
+        } catch {
+            await downloadActivity.fail(completed: 0, total: 0, detail: error.localizedDescription)
+            throw error
+        }
     }
 
     /// Candidate FAP/FAL entries for `groups`, keyed by the RAW manifest target (so keys
