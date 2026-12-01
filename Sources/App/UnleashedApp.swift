@@ -86,7 +86,9 @@ struct RootView: View {
     @ViewBuilder
     var body: some View {
 #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("-field-workflows-qa") {
+        if ProcessInfo.processInfo.arguments.contains("-panel-editor-qa") {
+            FlipperPanelQAView()
+        } else if ProcessInfo.processInfo.arguments.contains("-field-workflows-qa") {
             FieldWorkflowsQAView()
             .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-field-workflows-light-qa") ? .light : .dark)
             .dynamicTypeSize(ProcessInfo.processInfo.arguments.contains("-field-workflows-large-qa") ? .accessibility3 : .large)

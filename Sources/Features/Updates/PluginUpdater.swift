@@ -1990,9 +1990,13 @@ final class PluginUpdater: ObservableObject {
             var metadata: [String: PluginCatalogMetadata] = [:]
             var downloadedPacks: [(pack: String, url: URL)] = []
             var archiveSHA256: [String: String] = [:]
-            for (pack, name) in [("base", "all-the-apps-base.zip"), ("extra", "all-the-apps-extra.zip")] {
+            let downloads = [("base", "all-the-apps-base.zip"), ("extra", "all-the-apps-extra.zip")]
+                .filter { assets[$0.1] != nil }
+            for (index, entry) in downloads.enumerated() {
+                let (pack, name) = entry
                 guard let asset = assets[name] else { continue }
-                let report = live.byteProgress(stage: .downloading, detail: name)
+                let report = live.byteProgress(stage: .downloading,
+                    detail: "\(index + 1) of \(downloads.count): \(name)")
                 let url = try await download(asset, to: "atp-\(pack).zip", progress: report)
                 live.update(current: 0, total: 0, detail: "Checking \(name)",
                             stage: .verifying, unit: .indeterminate)

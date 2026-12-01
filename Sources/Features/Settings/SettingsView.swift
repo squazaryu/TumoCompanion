@@ -57,6 +57,15 @@ struct SettingsView: View {
             }
 
             SettingsCategoryCard(
+                title: "Flipper desktop",
+                subtitle: "Device panels, startup page and automatic page switching",
+                systemImage: "rectangle.split.3x1",
+                tint: Theme.accent
+            ) {
+                FlipperPanelSettingsView()
+            }
+
+            SettingsCategoryCard(
                 title: "Connectivity",
                 subtitle: "BLE keep-alive, iPhone services and Claude Buddy passthrough",
                 systemImage: "antenna.radiowaves.left.and.right",

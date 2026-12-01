@@ -13,7 +13,7 @@ enum FlipperPanelPage: Int, CaseIterable, Codable, Identifiable, Sendable {
     }
     var symbol: String {
         switch self {
-        case .status: return "square.grid.3x1"
+        case .status: return "rectangle.split.3x1"
         case .energy: return "battery.75percent"
         case .storage: return "sdcard"
         case .time: return "clock"
@@ -88,11 +88,12 @@ struct FlipperPanelSnapshot: Equatable, Sendable {
 }
 
 enum FlipperPanelError: LocalizedError {
-    case unsupported, notReady, invalidResponse, reloadRequired, localChanges
+    case unsupported, notReady, appBusy, invalidResponse, reloadRequired, localChanges
     var errorDescription: String? {
         switch self {
         case .unsupported: return "This firmware does not support the panel editor. Install the matching firmware and Desktop Settings resources first."
         case .notReady: return "Connect Flipper and wait for App Bridge v2 before opening the editor."
+        case .appBusy: return "Close the current app on Flipper before opening the panel editor. No app was stopped."
         case .invalidResponse: return "Flipper returned invalid panel settings. Nothing was sent."
         case .reloadRequired: return "The save could not be confirmed. Reload the settings before making another change."
         case .localChanges: return "Finish the unsaved changes on Flipper before editing from the phone."

@@ -1,0 +1,170 @@
+{
+  "schema": 1,
+  "source": "squazaryu/tumoflip native Desktop Panel C",
+  "generator": "tools/tumoflip/export_panel_phone_previews.py",
+  "generated_c_sha256": "638eca212fe1a00425e038dadf22a4e88764338cdc59583bbbf7e7addf369415",
+  "data": "synthetic examples, not live device measurements",
+  "fonts_icons": "stock repository U8g2 fonts and Flipper GUI icons; original attribution retained",
+  "frames": [
+    {
+      "file": "panel-0-1-1.png",
+      "sha256": "ea42950b1d091a4e73551d46680bcca98a3ebda2b6fdc1758ffa5162a0e2b264"
+    },
+    {
+      "file": "panel-0-1-2.png",
+      "sha256": "f93cb15da7d96d9319dfa2dd70d89239e6f652d97630578c61c88afba333fb10"
+    },
+    {
+      "file": "panel-0-1-3.png",
+      "sha256": "170379059ed655f86a3c7bc6c3abd3b53ebbebdf56a18cac6174263fac7cd037"
+    },
+    {
+      "file": "panel-0-1-4.png",
+      "sha256": "4b42f8b077493be92175b1bf88bedc545153233ee4edfc224b46b9c9c11f7651"
+    },
+    {
+      "file": "panel-0-2-2.png",
+      "sha256": "233eafb44b3f23a6879818d53af77747e1c0cecbda8521b6479caf0dd794f80b"
+    },
+    {
+      "file": "panel-0-2-3.png",
+      "sha256": "0c3e708c54a83654cc449dded76ff85eaff2b456950c1cdfcffb439ed7fd7eac"
+    },
+    {
+      "file": "panel-0-2-4.png",
+      "sha256": "ac4e2aca1433b6b8c65b5a16832566e97525b537b248b84157d157a91392769f"
+    },
+    {
+      "file": "panel-0-3-3.png",
+      "sha256": "6c83f05df648f3d4d628267fdf89f72ad7a85fc5f151f2f171988e6ad5b6acde"
+    },
+    {
+      "file": "panel-0-3-4.png",
+      "sha256": "85ea781a0f1e0c6194d4f081a68fc5ad56e121c058903b5f53d291fa6a8a6764"
+    },
+    {
+      "file": "panel-0-4-4.png",
+      "sha256": "5464169c3d00e0f9c0b1a35f3503cd6f01cba21efa0f8bc603700f9e1b3a9bc1"
+    },
+    {
+      "file": "panel-1-1-1.png",
+      "sha256": "69004f6cb8e3123aa9e6acdc9621ba8549790c57edf46690efe2a3447a85dbaa"
+    },
+    {
+      "file": "panel-1-1-2.png",
+      "sha256": "9f2b6cbb26332e15c5684e2c0f95b4769cb3a3589266a3fd32ba4eb9546d29d7"
+    },
+    {
+      "file": "panel-1-1-3.png",
+      "sha256": "b899dd8ac28421ed0a99d5b1909b103bf2c0a050f5bcdd1cff665b35fd7f10bf"
+    },
+    {
+      "file": "panel-1-1-4.png",
+      "sha256": "260fcd7b09c57bd8e67debbd121bfd587362d1812bff2db393fb85d333b614b6"
+    },
+    {
+      "file": "panel-1-2-2.png",
+      "sha256": "c393950f9b5dcd0ab463cdbdee4f2f2bd3fbdc48d4466fe674f49aaf4376bf5b"
+    },
+    {
+      "file": "panel-1-2-3.png",
+      "sha256": "4d5af17faf2c0cb35e687a937f0725975ca7bb551aa24e477015287538a14f66"
+    },
+    {
+      "file": "panel-1-2-4.png",
+      "sha256": "746295388b9b114ab1e8b8ef2eba1c229f45b72363dd8d4300d17443c9b5ef1a"
+    },
+    {
+      "file": "panel-1-3-3.png",
+      "sha256": "7f29982397735f11aaa7b8314d4b05741ce9cad903e902159dfacd0dc6cabd57"
+    },
+    {
+      "file": "panel-1-3-4.png",
+      "sha256": "d24065de913d71155f2bc04d91720dfc93d63d7da900f90c85625952328f3255"
+    },
+    {
+      "file": "panel-1-4-4.png",
+      "sha256": "e94b6dca44fdc525eb1de942f64fd0329670b3015f399ce043bdee2cad989c72"
+    },
+    {
+      "file": "panel-2-1-1.png",
+      "sha256": "5abbc9ad8d06b910b66fbdf52db5d7cb584c48815653d0c737ec9005f080a0c8"
+    },
+    {
+      "file": "panel-2-1-2.png",
+      "sha256": "e5152d650b86186c84b8799ec0f956ee373eaeb0f9564fc4f2027b7742da5752"
+    },
+    {
+      "file": "panel-2-1-3.png",
+      "sha256": "aa0992c333334f42d087ab6870c1a87a2f8642adba58b7e5ae1e04f1532ac3c0"
+    },
+    {
+      "file": "panel-2-1-4.png",
+      "sha256": "f0b52a3bcfce1f76440f7f2ed45c1eb40da8177c5eb1892fc13fad4dd5aa6cd9"
+    },
+    {
+      "file": "panel-2-2-2.png",
+      "sha256": "8450c2afd0d2699025b31fe0ea46ccfdc0105e26f089f1789408806ed4a94fdd"
+    },
+    {
+      "file": "panel-2-2-3.png",
+      "sha256": "966784ad79a602e2e464505f4f1e4aa95622e5ec9c2a52592afaab6d7bdff70a"
+    },
+    {
+      "file": "panel-2-2-4.png",
+      "sha256": "64432c89318c9a8d0cdf42ce924b1617ee0ffc8586af382e7714208f4f510c9c"
+    },
+    {
+      "file": "panel-2-3-3.png",
+      "sha256": "ab347b083bde5e12312629bee02666bd15ff13c84c6139a9ab90db4a767ea8c9"
+    },
+    {
+      "file": "panel-2-3-4.png",
+      "sha256": "61ccc35fa19acd5617a6fc68aeaf3f4dc4b34929efe2c07d69d996f20bf7897d"
+    },
+    {
+      "file": "panel-2-4-4.png",
+      "sha256": "95adde11289dfec2dab3efe67c98bee26354d65df4289ff3d173f3baeb87e4cd"
+    },
+    {
+      "file": "panel-3-1-1.png",
+      "sha256": "2f8eeb50cbaaaefc561736ed509a1cd1418a1f38feb89ac8b382781166d2acd9"
+    },
+    {
+      "file": "panel-3-1-2.png",
+      "sha256": "b10211f54ddbf8ddb77bc30a78f640c9a7fc6cbc767615ee2fed31eac9534307"
+    },
+    {
+      "file": "panel-3-1-3.png",
+      "sha256": "5c061e7f5130126c0ac2fd15e47c794f9507fa1bc260bc416643a6a425a5046c"
+    },
+    {
+      "file": "panel-3-1-4.png",
+      "sha256": "4a64e8af0eabc5b29d044a1664fe930a1b12e9693ddaf5d633ff9af258850454"
+    },
+    {
+      "file": "panel-3-2-2.png",
+      "sha256": "596b2aa4d06dc5d6983192dcceb4658ad59ce652df352a1da39ef4e67848ee58"
+    },
+    {
+      "file": "panel-3-2-3.png",
+      "sha256": "be571bace48575e5c3963583251a8c634bd6d83633813d080cbb72ed2f6db24e"
+    },
+    {
+      "file": "panel-3-2-4.png",
+      "sha256": "63060328add4ce2dc513809ca0e91c51b0956ee7c009eba109d8ffe86ae7aa36"
+    },
+    {
+      "file": "panel-3-3-3.png",
+      "sha256": "2a60e099971b0b0ab717a086a802713f08e11cdf0551f85c7625f925a5e74298"
+    },
+    {
+      "file": "panel-3-3-4.png",
+      "sha256": "fc10900900ac5ea89b8795d5e29de5f52223aa9245896b95c530920576a63ffc"
+    },
+    {
+      "file": "panel-3-4-4.png",
+      "sha256": "783255e4f8314d1e618e64ac4c30b8e3e5e9fe4b7f9517bdbe69c018a6304b3e"
+    }
+  ]
+}
