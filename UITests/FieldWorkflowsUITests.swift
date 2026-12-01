@@ -77,6 +77,7 @@ final class FieldWorkflowsUITests: XCTestCase {
   func testObjectEditorLargeTextAndUnavailableEvidence() {
     let app = launch("dark", extra: ["-field-workflows-large-qa"])
     app.buttons["field-kit-objects"].tap()
+    reveal(app.textFields["field-object-name"], in: app)
     XCTAssertTrue(app.textFields["field-object-name"].waitForExistence(timeout: 5))
     shot("Object card large text")
     let review = app.buttons["field-object-review"]
@@ -171,7 +172,38 @@ final class FieldWorkflowsUITests: XCTestCase {
     return app
   }
   private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
-    for _ in 0..<14 where !element.isHittable { app.swipeUp() }
+    for _ in 0..<14 {
+      if element.exists && element.isHittable { return }
+      // Form may occupy the whole AX window even while a keyboard covers it.
+      // Start the gesture in visible form content, never on keyboard keys.
+      let scroll = [app.collectionViews.firstMatch, app.tables.firstMatch, app.scrollViews.firstMatch]
+        .first { $0.exists && !$0.frame.intersection(app.frame).isEmpty }
+      guard let scroll else {
+        XCTFail("No scrollable form for \(element.identifier)")
+        return
+      }
+      let viewport = scroll.frame.intersection(app.frame)
+      let navigationBottom = app.navigationBars.allElementsBoundByIndex
+        .filter { $0.exists && $0.isHittable }.map { $0.frame.maxY }.max() ?? viewport.minY
+      let top = max(viewport.minY, navigationBottom) + 12
+      let keyboard = app.keyboards.firstMatch
+      let bottom = min(viewport.maxY, keyboard.exists ? keyboard.frame.minY : viewport.maxY) - 12
+      guard bottom - top > 80 else {
+        XCTFail("No visible form area above the keyboard")
+        return
+      }
+      let inset = (bottom - top) * 0.15
+      let anchor = app.coordinate(withNormalizedOffset: .zero)
+      let x = viewport.midX - app.frame.minX
+      let upper = anchor.withOffset(CGVector(dx: x, dy: top + inset - app.frame.minY))
+      let lower = anchor.withOffset(CGVector(dx: x, dy: bottom - inset - app.frame.minY))
+      if element.exists && element.frame.maxY <= top {
+        upper.press(forDuration: 0.05, thenDragTo: lower)
+      } else {
+        lower.press(forDuration: 0.05, thenDragTo: upper)
+      }
+    }
+    XCTAssertTrue(element.exists && element.isHittable, "Form control must be reachable: \(element.identifier)")
   }
   private func shot(_ name: String) {
     let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
