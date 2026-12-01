@@ -6,6 +6,35 @@ import UnleashedShared
 
 @MainActor
 final class InstallActivityCardTests: XCTestCase {
+    func testRenderedBarActuallyShowsHalfRatherThanAFullPlaceholder() throws {
+        let state = InstallActivityAttributes.ContentState(
+            current: 5_000, total: 10_000, detail: "one.fap", phase: .running, unit: .work
+        )
+        let renderer = ImageRenderer(content:
+            InstallActivityCard(title: "Firmware packages", state: state)
+                .environment(\.colorScheme, .dark).frame(width: 320).background(Color.black)
+        )
+        renderer.scale = 2
+        let image = try XCTUnwrap(renderer.uiImage?.cgImage)
+        let width = image.width, height = image.height
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        try pixels.withUnsafeMutableBytes { bytes in
+            let context = try XCTUnwrap(CGContext(data: bytes.baseAddress, width: width, height: height,
+                bitsPerComponent: 8, bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        }
+        let filled = (0..<height).map { y in
+            (0..<width).filter { x in
+                let i = 4 * (y * width + x)
+                return pixels[i] > 180 && pixels[i + 1] > 60 && pixels[i + 1] < 225 && pixels[i + 2] < 80
+            }.count
+        }.max() ?? 0
+        let fractionOfFullWidth = Double(filled) / Double(width)
+        XCTAssertGreaterThan(fractionOfFullWidth, 0.40)
+        XCTAssertLessThan(fractionOfFullWidth, 0.55)
+    }
+
     func testActualLockScreenCardFitsSmallAndLargePhoneWidths() throws {
         let cases: [(String, InstallActivityAttributes.ContentState)] = [
             ("Community Pack", .init(current: 8_000_000, total: 32_000_000, detail: "all-the-apps-extra.zip", phase: .running, unit: .bytes, stage: .downloading)),
