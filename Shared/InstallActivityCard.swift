@@ -53,12 +53,25 @@ public struct InstallActivityProgressBody: View {
                 }
             }
             if state.phase == .running && state.display.isIndeterminate {
-                ProgressView().controlSize(.small)
-                    .accessibilityLabel("Progress total is not available")
+                HStack(spacing: 6) {
+                    Image(systemName: "ellipsis")
+                    Text("Total not available").font(.caption2)
+                }
+                .foregroundStyle(.secondary)
+                .accessibilityLabel("Progress total is not available")
             } else {
-                ProgressView(value: state.phase == .succeeded ? 1 : state.fraction)
-                    .tint(state.phase == .succeeded ? .green : .orange)
-                    .accessibilityValue(state.progressText)
+                // Pure SwiftUI geometry is also rendered by WidgetKit snapshots.
+                // It does not depend on a UIKit-backed progress-view proxy.
+                GeometryReader { bounds in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(.secondary.opacity(0.25))
+                        Capsule().fill(state.phase == .succeeded ? Color.green : Color.orange)
+                            .frame(width: bounds.size.width * (state.phase == .succeeded ? 1 : state.fraction))
+                    }
+                }
+                .frame(height: 4)
+                .accessibilityLabel("Progress")
+                .accessibilityValue(state.progressText)
             }
             Text(isStale && state.phase == .running ? "Waiting for TumoCompanion…" : state.detail)
                 .font(.caption2)
