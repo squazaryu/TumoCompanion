@@ -23,7 +23,8 @@ concurrency:
 jobs:
   build:
     runs-on: ${{ inputs.runner_label || 'macos-15' }}
-    timeout-minutes: 40
+    # The Intel fallback needs a full build plus both complete XCTest invocations.
+    timeout-minutes: 90
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
       XCODE_JOBS: "2"
