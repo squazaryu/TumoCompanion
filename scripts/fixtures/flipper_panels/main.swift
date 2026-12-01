@@ -14,7 +14,8 @@ let snapshot = try FlipperPanelWire.decode(response)
 precondition(snapshot.generation == UInt32.max && snapshot.layout.pages == [.storage, .status, .time])
 let request = try FlipperPanelWire.layout(session: "1234ABCD", generation: snapshot.generation, layout: snapshot.layout)
 precondition(String(data: request, encoding: .utf8) == "1234ABCD:4294967295:203x:0")
-precondition(String(data: try FlipperPanelWire.cycle(session: "1234ABCD", expected: 0, value: 15), encoding: .utf8) == "1234ABCD:0:15")
+let cycleRequest = try FlipperPanelWire.cycle(session: "1234ABCD", expected: 0, value: 15)
+precondition(String(data: cycleRequest, encoding: .utf8) == "1234ABCD:0:15")
 for bad in [
     "schema=2;gen=0;pages=012x;start=0;cycle=0;mode=1;dirty=0",
     "schema=1;gen=4294967296;pages=012x;start=0;cycle=0;mode=1;dirty=0",
