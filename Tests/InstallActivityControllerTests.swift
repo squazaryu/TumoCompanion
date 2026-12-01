@@ -4,6 +4,39 @@ import UnleashedShared
 
 @MainActor
 final class InstallActivityControllerTests: XCTestCase {
+    func testByteReporterRejectsLateCallbacksAfterPhaseAndRunChanges() async {
+        let client = RecordingActivityClient()
+        let controller = InstallActivityController(
+            client: client, progressInterval: 0, heartbeatInterval: 0
+        )
+        controller.start(total: 0, title: "Firmware", stage: .downloading, unit: .bytes)
+        let oldDownload = controller.byteProgress(stage: .downloading, detail: "old.zip")
+        oldDownload(2_000, 10_000)
+        await settle()
+        XCTAssertEqual(client.updates.last?.state.compactProgressText, "20%")
+        controller.update(current: 1, total: 2, detail: "one.fap", stage: .installing, unit: .files)
+        oldDownload(9_000, 10_000)
+        await settle()
+        XCTAssertEqual(client.updates.last?.state.stage, .installing)
+        XCTAssertEqual(client.updates.last?.state.display.counter, "1 / 2 files")
+        await controller.stop(completed: 1, total: 2)
+        controller.start(total: 0, title: "New", stage: .downloading, unit: .bytes)
+        let currentDownload = controller.byteProgress(stage: .downloading, detail: "new.zip")
+        oldDownload(10_000, 10_000)
+        currentDownload(500, 2_000)
+        await settle()
+        XCTAssertEqual(client.sessions[1].updateCount, 1)
+        XCTAssertEqual(client.updates.last?.state.detail, "new.zip")
+        XCTAssertEqual(client.updates.last?.state.progressText, "25%")
+        await controller.stop(completed: 500, total: 2_000)
+        XCTAssertEqual(client.ends.last?.payload.state.unit, .bytes)
+    }
+
+    private func settle() async {
+        // No wall-clock timing assumption: allow the main-actor relay/FIFO to drain.
+        for _ in 0..<25 { await Task.yield() }
+    }
+
     func testBurstIsCoalescedAndTerminalDoesNotWaitForStalledUpdate() async {
         let client = RecordingActivityClient()
         client.blocksUpdates = true

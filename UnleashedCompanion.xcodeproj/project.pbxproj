@@ -68,6 +68,7 @@
 		3F042FA8BCF01CBAD8377161 /* DolphinGalleryModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2223CB55367C869D06A5001D /* DolphinGalleryModel.swift */; };
 		3F1DCB3E5EF8FCC74E1171A8 /* FieldWorkflowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 778F9FF35D706EB99D3AB208 /* FieldWorkflowTests.swift */; };
 		3FFE12E9A014C7F05D300AAB /* MarauderResultViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52741A242FCEED74C342D4D6 /* MarauderResultViews.swift */; };
+		4068F2AA1750F5702F607618 /* InstallProgressDisplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 562F2A77367A6A39A2DCB54A /* InstallProgressDisplay.swift */; };
 		41E926FF08644F751DB96360 /* DeviceInfoViewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2530743A4F45B32311FB1951 /* DeviceInfoViewTests.swift */; };
 		4298C8A3BCCFB5D2E6F4E83D /* FieldReportRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEFD7CF607163F153E4EDE81 /* FieldReportRepository.swift */; };
 		4478E7C41C97FB90F553A441 /* PortableObject.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B35357214B456CCB56DCED6 /* PortableObject.swift */; };
@@ -392,6 +393,7 @@
 		53F3418B311D4085D2C041DF /* FlipperFile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlipperFile.swift; sourceTree = "<group>"; };
 		54BC731EF974B7077777585D /* CatalogClientTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatalogClientTests.swift; sourceTree = "<group>"; };
 		54C848C04983CF3B58C03C22 /* TumoVMNFCSmoke.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TumoVMNFCSmoke.swift; sourceTree = "<group>"; };
+		562F2A77367A6A39A2DCB54A /* InstallProgressDisplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InstallProgressDisplay.swift; sourceTree = "<group>"; };
 		56CC0246CF934A5E59B02502 /* FlipperBLE.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlipperBLE.swift; sourceTree = "<group>"; };
 		57114D9F2BB2FDEAB835D4D2 /* TumoCardNFCSmoke.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TumoCardNFCSmoke.swift; sourceTree = "<group>"; };
 		5A2D71355CD8F8159A7F08ED /* ConnectionEvidence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionEvidence.swift; sourceTree = "<group>"; };
@@ -1038,6 +1040,7 @@
 			isa = PBXGroup;
 			children = (
 				1EA9037CE5911F4E4DF8951C /* InstallActivityAttributes.swift */,
+				562F2A77367A6A39A2DCB54A /* InstallProgressDisplay.swift */,
 			);
 			path = Shared;
 			sourceTree = "<group>";
@@ -1364,6 +1367,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				358C8C06E879E7C1C092B49A /* InstallActivityAttributes.swift in Sources */,
+				4068F2AA1750F5702F607618 /* InstallProgressDisplay.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
