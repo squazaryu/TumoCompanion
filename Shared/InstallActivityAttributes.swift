@@ -17,22 +17,37 @@ public struct InstallActivityAttributes: ActivityAttributes {
         public var total: Int
         public var detail: String
         public var phase: Phase
+        // Optional for activities encoded by older app versions. Legacy counters
+        // are treated as opaque work, never guessed to be files or bytes.
+        public var unit: InstallProgressUnit?
+        public var stage: InstallProgressStage?
 
-        public init(current: Int, total: Int, detail: String, phase: Phase) {
+        public init(
+            current: Int, total: Int, detail: String, phase: Phase,
+            unit: InstallProgressUnit = .work, stage: InstallProgressStage = .installing
+        ) {
             self.current = max(0, current)
-            self.total = max(1, total)
+            self.total = max(0, total)
             self.detail = detail
             self.phase = phase
+            self.unit = unit
+            self.stage = stage
         }
 
+        public var display: InstallProgressDisplay {
+            InstallProgressDisplay(current: current, total: total, unit: unit ?? .work)
+        }
+
+        public var stageTitle: String { stage?.title ?? "Working" }
+
         public var fraction: Double {
-            min(1, Double(min(current, total)) / Double(total))
+            display.fraction
         }
 
         public var progressText: String {
             switch phase {
             case .running:
-                return "\(Int((fraction * 100).rounded()))%"
+                return display.percentage
             case .succeeded:
                 return "Done"
             case .completedWithIssues:
@@ -47,7 +62,7 @@ public struct InstallActivityAttributes: ActivityAttributes {
         public var compactProgressText: String {
             switch phase {
             case .running:
-                return "\(min(current, total))/\(total)"
+                return display.percentage
             case .succeeded:
                 return "✓"
             case .completedWithIssues:
