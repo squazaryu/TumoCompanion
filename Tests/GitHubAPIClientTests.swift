@@ -26,6 +26,97 @@ final class GitHubAPIClientTests: XCTestCase {
         XCTAssertEqual(count, 1)
     }
 
+    func testForcedRefreshBypassesFreshCacheAndRevalidatesWithServer() async throws {
+        let transport = StubTransport([
+            .success(response(200, data: json("29nov2026"), headers: ["ETag": "\"old\""])),
+            .success(response(200, data: json("2dec2026"))),
+        ])
+        let client = client(directory: temporaryDirectory(), transport: transport)
+        _ = try await client.data(from: url)
+
+        let refreshed = try await client.data(from: url, forceRemote: true)
+
+        XCTAssertEqual(refreshed.data, json("2dec2026"))
+        XCTAssertEqual(refreshed.source, .network)
+        let requests = await transport.recordedRequests()
+        XCTAssertEqual(requests.count, 2)
+        XCTAssertEqual(requests.last?.cachePolicy, .reloadIgnoringLocalAndRemoteCacheData)
+        XCTAssertEqual(requests.last?.value(forHTTPHeaderField: "Cache-Control"), "no-cache, max-age=0")
+        XCTAssertEqual(requests.last?.value(forHTTPHeaderField: "Pragma"), "no-cache")
+        XCTAssertEqual(requests.last?.value(forHTTPHeaderField: "If-None-Match"), "\"old\"")
+    }
+
+    func testForcedRefreshDoesNotReportOfflineCacheAsSuccessfulRefresh() async throws {
+        let transport = StubTransport([
+            .success(response(200, data: json("29nov2026"))),
+            .failure(URLError(.notConnectedToInternet)),
+        ])
+        let client = client(directory: temporaryDirectory(), transport: transport)
+        _ = try await client.data(from: url)
+        do {
+            _ = try await client.data(from: url, forceRemote: true)
+            XCTFail("A manual refresh must report the failed recheck, not pretend the old catalog is current")
+        } catch let error as GitHubAPIError {
+            XCTAssertEqual(error, .transportFailure)
+        }
+        let retained = try await client.data(from: url)
+        XCTAssertEqual(retained.data, json("29nov2026"), "Keep the last good catalog for offline viewing")
+    }
+
+    func testForcedRefreshAcceptsServerValidated304WithoutRedownloadingJSON() async throws {
+        let transport = StubTransport([
+            .success(response(200, data: json("2dec2026"), headers: ["ETag": "\"latest\""])),
+            .success(response(304)),
+        ])
+        let client = client(directory: temporaryDirectory(), transport: transport)
+        _ = try await client.data(from: url)
+        let refreshed = try await client.data(from: url, forceRemote: true)
+        XCTAssertEqual(refreshed.source, .revalidatedCache)
+        XCTAssertEqual(refreshed.data, json("2dec2026"))
+        let count = await transport.requestCount()
+        XCTAssertEqual(count, 2)
+    }
+
+    func testConcurrentForcedRefreshesShareOnlyTheirOwnNetworkRequest() async throws {
+        let transport = StubTransport([
+            .success(response(200, data: json("2dec2026"))),
+        ], delayNanoseconds: 50_000_000)
+        let client = client(directory: temporaryDirectory(), transport: transport)
+        async let first = client.data(from: url, forceRemote: true)
+        async let second = client.data(from: url, forceRemote: true)
+        let results = try await [first, second]
+        XCTAssertEqual(results.map(\.data), [json("2dec2026"), json("2dec2026")])
+        let count = await transport.requestCount()
+        XCTAssertEqual(count, 1)
+    }
+
+    func testOlderInFlightResponseCannotOverwriteForcedRefresh() async throws {
+        let transport = HeldFirstTransport(old: response(200, data: json("29nov2026")),
+                                           new: response(200, data: json("2dec2026")))
+        let directory = temporaryDirectory()
+        let credentials = MemoryGitHubCredentialStore()
+        let client = GitHubAPIClient(cacheDirectory: directory, credentials: credentials,
+                                     sender: { try await transport.send($0) })
+        let initial = Task { try await client.data(from: self.url) }
+        await transport.waitForRequests(1)
+        let refresh = Task { try await client.data(from: self.url, forceRemote: true) }
+        await transport.waitForRequests(2)
+        let count = await transport.requestCount()
+        // Always release the first task, even if coalescing is broken.
+        if count < 2 { await transport.releaseFirst() }
+        let refreshed = try await refresh.value
+        await transport.releaseFirst()
+        _ = try await initial.value
+        let cached = try await client.data(from: url)
+        let restoredClient = GitHubAPIClient(cacheDirectory: directory, credentials: credentials,
+                                             sender: { try await transport.send($0) })
+        let restored = try await restoredClient.data(from: url)
+        XCTAssertEqual(count, 2)
+        XCTAssertEqual(refreshed.data, json("2dec2026"))
+        XCTAssertEqual(cached.data, refreshed.data)
+        XCTAssertEqual(restored.data, refreshed.data)
+    }
+
     func testExpiredCacheRevalidatesWithETagAndAccepts304() async throws {
         let directory = temporaryDirectory()
         let clock = TestClock(Date(timeIntervalSince1970: 1_000))
@@ -322,4 +413,39 @@ private actor StubTransport {
 
     func requestCount() -> Int { requests.count }
     func recordedRequests() -> [URLRequest] { requests }
+}
+
+private actor HeldFirstTransport {
+    private let old: GitHubHTTPResponse
+    private let new: GitHubHTTPResponse
+    private var count = 0
+    private var first: CheckedContinuation<GitHubHTTPResponse, Never>?
+
+    init(old: GitHubHTTPResponse, new: GitHubHTTPResponse) {
+        self.old = old
+        self.new = new
+    }
+
+    func send(_ request: URLRequest) async throws -> GitHubHTTPResponse {
+        count += 1
+        if count == 1 {
+            return await withCheckedContinuation { first = $0 }
+        }
+        return new
+    }
+
+    func requestCount() -> Int { count }
+
+    func waitForRequests(_ expected: Int) async {
+        for _ in 0..<100 {
+            if count >= expected { return }
+            try? await Task.sleep(nanoseconds: 5_000_000)
+        }
+    }
+
+    func releaseFirst() {
+        let continuation = first
+        first = nil
+        continuation?.resume(returning: old)
+    }
 }

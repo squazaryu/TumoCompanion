@@ -1,0 +1,35 @@
+"""Run the real release HTTP-cache XCTest suite offline, without a device or Simulator."""
+from pathlib import Path
+import subprocess
+import tempfile
+
+root = Path(__file__).resolve().parents[1]
+with tempfile.TemporaryDirectory(prefix="tumo-catalog-refresh-") as directory:
+    work = Path(directory)
+    logic = work / "Sources/ReleaseRefreshLogic"
+    tests = work / "Tests/ReleaseRefreshLogicTests"
+    logic.mkdir(parents=True)
+    tests.mkdir(parents=True)
+    for name in ["GitHubAPIClient.swift", "GitHubCredentials.swift"]:
+        (logic / name).symlink_to(root / "Sources/Features/Updates" / name)
+    (logic / "Cancellation.swift").write_text('''import Foundation
+enum UpdateTaskCancellation {
+ static func isCancellation(_ error: Error) -> Bool {
+  error is CancellationError || (error as? URLError)?.code == .cancelled
+ }
+}
+''')
+    (tests / "GitHubAPIClientTests.swift").write_text(
+        (root / "Tests/GitHubAPIClientTests.swift").read_text().replace(
+            "@testable import UnleashedCompanion", "@testable import ReleaseRefreshLogic"))
+    (work / "Package.swift").write_text('''// swift-tools-version: 5.9
+import PackageDescription
+let package = Package(name: "ReleaseRefreshLogic", platforms: [.macOS(.v13)], targets: [
+ .target(name: "ReleaseRefreshLogic"),
+ .testTarget(name: "ReleaseRefreshLogicTests", dependencies: ["ReleaseRefreshLogic"])
+])
+''')
+    subprocess.run(["xcrun", "swift", "test", "--package-path", str(work),
+                    "--scratch-path", str(work / "build"), "--jobs", "2",
+                    "--enable-code-coverage", "--build-system", "native"],
+                   check=True, timeout=240)
