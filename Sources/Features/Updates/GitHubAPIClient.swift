@@ -116,7 +116,9 @@ actor GitHubAPIClient {
         let cacheKey = url.absoluteString
         let cached = loadCache(for: cacheKey)
         let freshness = forceRemote ? 0 : max(0, maxAge ?? defaultMaxAge)
-        if let cached, now().timeIntervalSince(cached.storedAt) < freshness {
+        if let cached, freshness > 0,
+           now().timeIntervalSince(cached.storedAt) >= 0,
+           now().timeIntervalSince(cached.storedAt) < freshness {
             return GitHubAPIResult(data: cached.data, source: .freshCache)
         }
         // A security-sensitive recheck must never share an in-flight request that is
