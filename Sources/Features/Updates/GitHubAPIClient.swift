@@ -87,6 +87,7 @@ actor GitHubAPIClient {
     private let credentials: any GitHubCredentialStoring
     private var memoryCache: [String: CacheEntry] = [:]
     private var inFlight: [String: Task<GitHubAPIResult, Error>] = [:]
+    private var cacheGenerations: [String: UUID] = [:]
 
     init(
         cacheDirectory: URL = GitHubAPIClient.defaultCacheDirectory(),
@@ -105,7 +106,8 @@ actor GitHubAPIClient {
     func data(
         from url: URL,
         maxAge: TimeInterval? = nil,
-        allowStaleOnError: Bool = true
+        allowStaleOnError: Bool = true,
+        forceRemote: Bool = false
     ) async throws -> GitHubAPIResult {
         guard url.scheme == "https", url.host?.caseInsensitiveCompare("api.github.com") == .orderedSame else {
             throw GitHubAPIError.invalidResponse
@@ -113,23 +115,28 @@ actor GitHubAPIClient {
 
         let cacheKey = url.absoluteString
         let cached = loadCache(for: cacheKey)
-        let freshness = max(0, maxAge ?? defaultMaxAge)
+        let freshness = forceRemote ? 0 : max(0, maxAge ?? defaultMaxAge)
         if let cached, now().timeIntervalSince(cached.storedAt) < freshness {
             return GitHubAPIResult(data: cached.data, source: .freshCache)
         }
         // A security-sensitive recheck must never share an in-flight request that is
         // allowed to turn a transport failure into stale catalog data.
-        let requestKey = "\(cacheKey)\u{001F}stale=\(allowStaleOnError)"
+        let allowStale = allowStaleOnError && !forceRemote
+        let requestKey = "\(cacheKey)\u{001F}stale=\(allowStale)\u{001F}remote=\(forceRemote)"
         if let task = inFlight[requestKey] {
             return try await task.value
         }
 
+        let generation = UUID()
+        cacheGenerations[cacheKey] = generation
         let task = Task { [self] in
             try await fetch(
                 url: url,
                 key: cacheKey,
                 cached: cached,
-                allowStaleOnError: allowStaleOnError
+                allowStaleOnError: allowStale,
+                forceRemote: forceRemote,
+                generation: generation
             )
         }
         inFlight[requestKey] = task
@@ -141,16 +148,22 @@ actor GitHubAPIClient {
         url: URL,
         key: String,
         cached: CacheEntry?,
-        allowStaleOnError: Bool
+        allowStaleOnError: Bool,
+        forceRemote: Bool,
+        generation: UUID
     ) async throws -> GitHubAPIResult {
         var request = URLRequest(
             url: url,
-            cachePolicy: .reloadIgnoringLocalCacheData,
+            cachePolicy: forceRemote ? .reloadIgnoringLocalAndRemoteCacheData : .reloadIgnoringLocalCacheData,
             timeoutInterval: 30
         )
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         request.setValue(Self.apiVersion, forHTTPHeaderField: "X-GitHub-Api-Version")
         request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
+        if forceRemote {
+            request.setValue("no-cache, max-age=0", forHTTPHeaderField: "Cache-Control")
+            request.setValue("no-cache", forHTTPHeaderField: "Pragma")
+        }
         if let token = try? credentials.readToken() {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
@@ -188,13 +201,15 @@ actor GitHubAPIClient {
                 etag: response.header("ETag"),
                 storedAt: now()
             )
-            saveCache(entry, for: key)
+            // A foreground recheck may finish before an older background request.
+            // Do not let that older response roll either cache back afterward.
+            if cacheGenerations[key] == generation { saveCache(entry, for: key) }
             return GitHubAPIResult(data: response.data, source: .network)
 
         case 304:
             guard let cached else { throw GitHubAPIError.invalidResponse }
             let refreshed = CacheEntry(data: cached.data, etag: cached.etag, storedAt: now())
-            saveCache(refreshed, for: key)
+            if cacheGenerations[key] == generation { saveCache(refreshed, for: key) }
             return GitHubAPIResult(data: cached.data, source: .revalidatedCache)
 
         case 401:
