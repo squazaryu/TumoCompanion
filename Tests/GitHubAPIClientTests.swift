@@ -46,6 +46,24 @@ final class GitHubAPIClientTests: XCTestCase {
         XCTAssertEqual(requests.last?.value(forHTTPHeaderField: "If-None-Match"), "\"old\"")
     }
 
+    func testClockRollbackCannotMakeAnExplicitRecheckUseCachedData() async throws {
+        for forced in [false, true] {
+            let clock = TestClock(Date(timeIntervalSince1970: 1000))
+            let transport = StubTransport([
+                .success(response(200, data: json("29nov2026"))),
+                .success(response(200, data: json("2dec2026"))),
+            ])
+            let client = client(directory: temporaryDirectory(), clock: clock, transport: transport)
+            _ = try await client.data(from: url)
+            clock.advance(by: -60)
+            let refreshed = try await client.data(from: url, maxAge: forced ? nil : 0,
+                                                   allowStaleOnError: false, forceRemote: forced)
+            XCTAssertEqual(refreshed.data, json("2dec2026"))
+            let count = await transport.requestCount()
+            XCTAssertEqual(count, 2)
+        }
+    }
+
     func testForcedRefreshDoesNotReportOfflineCacheAsSuccessfulRefresh() async throws {
         let transport = StubTransport([
             .success(response(200, data: json("29nov2026"))),
