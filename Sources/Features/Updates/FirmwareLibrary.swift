@@ -19,6 +19,15 @@ struct FirmwareRelease: Identifiable, Equatable {
     var cacheFileName: String { updaterURL.lastPathComponent }
     var updateDirectoryName: String { "f7-update-\(version)" }
 
+    /// Presentation only: keep the full build suffix, even for a one-row group.
+    /// Transfer paths and release identity continue to use the original version.
+    var catalogLabel: String {
+        let prefixes = channel == .dev ? ["t-dev-"] : ["t-flppr-fw-", "tmwhflpprarf"]
+        let prefix = prefixes.first { version.hasPrefix($0) && version.count > $0.count }
+        let suffix = prefix.map { String(version.dropFirst($0.count)) } ?? version
+        return "\(channel.label) \(suffix)"
+    }
+
     var versionLine: String {
         let numbers = version.split(whereSeparator: { !$0.isNumber })
         if version.hasPrefix("t-flppr-fw-"), numbers.count == 1 {
@@ -631,6 +640,31 @@ final class FirmwareLibrary: ObservableObject {
 
 #if DEBUG
 extension FirmwareLibrary {
+    static func releaseLabelsQAFixture(_ mode: String) -> FirmwareLibrary {
+        let library = FirmwareLibrary(isDeviceReady: { false },
+            deviceInfoReader: { throw URLError(.notConnectedToInternet) })
+        let channel: TumoflipFirmwareChannel = mode == "stable" ? .stable : .dev
+        let versions: [String]
+        switch mode {
+        case "stable": versions = ["t-flppr-fw-012"]
+        case "multiple": versions = ["t-dev-012-002", "t-dev-012-001"]
+        case "legacy": versions = ["t-dev-089-040-002", "t-dev-089-040-001"]
+        default: versions = ["t-dev-012-001"]
+        }
+        library.releases = versions.map { version in
+            FirmwareRelease(id: version, tag: version, title: version, version: version,
+                channel: channel, publishedAt: Date(timeIntervalSince1970: 1000),
+                notes: "Synthetic label fixture; no transfer is performed.",
+                updaterURL: URL(string: "https://example.invalid/\(version).tgz")!,
+                updaterSize: 1, updaterSHA256: nil, checksumsURL: nil, manifestURL: nil)
+        }
+        library.installedVersion = "t-flppr-fw-012"
+        library.installedAPI = "88.23"
+        library.selectedChannel = channel
+        library.phase = .ready
+        return library
+    }
+
     static func layoutQAFixture(
         phase: Phase = .ready,
         selectedChannel: TumoflipFirmwareChannel = .stable,

@@ -49,6 +49,8 @@ jobs:
         run: |
           python3 scripts/test_catalog_refresh_host.py
           python3 scripts/test_catalog_refresh_wiring.py
+      - name: Verify unambiguous firmware catalog labels
+        run: python3 scripts/test_firmware_labels_host.py
       - name: Verify existing releases cannot be overwritten
         run: python3 scripts/test_publish_immutable_host.py
       - name: Verify bounded ranged-read policy without Bluetooth
@@ -117,6 +119,7 @@ jobs:
             -only-testing:UnleashedUITests/FieldWorkflowsUITests \
             -only-testing:UnleashedUITests/ConnectionStatusUITests \
             -only-testing:UnleashedUITests/CatalogRefreshUITests \
+            -only-testing:UnleashedUITests/FirmwareReleaseLabelUITests \
             -resultBundlePath build/ManagedPackages.xcresult \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
       - name: Upload managed package test results

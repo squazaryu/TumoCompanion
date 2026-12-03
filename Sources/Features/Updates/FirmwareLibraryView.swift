@@ -285,7 +285,7 @@ struct FirmwareLibraryView: View {
                     Image(systemName: "square.stack.3d.up")
                         .font(.caption2)
                         .foregroundStyle(Theme.accent)
-                    Text("Version \(group.line)")
+                    Text("\(library.selectedChannel.label) \(group.line)")
                         .font(.caption2.weight(.semibold))
                     Spacer(minLength: 8)
                     Text("\(group.releases.count) builds")
@@ -297,9 +297,7 @@ struct FirmwareLibraryView: View {
             ForEach(Array(group.releases.enumerated()), id: \.element.id) { index, release in
                 compactReleaseRow(
                     release,
-                    title: group.releases.count == 1
-                        ? "Version \(group.line)"
-                        : release.buildLabel,
+                    title: release.catalogLabel,
                     isLatest: index == 0 && group.id == library.visibleGroups.first?.id
                 )
                 if pendingRelease?.id == release.id {

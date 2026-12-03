@@ -141,6 +141,11 @@ struct RootView: View {
                 selectedChannel: .dev,
                 devHistoryPromoted: true
             )
+        } else if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "-firmware-release-labels-qa"),
+                  ProcessInfo.processInfo.arguments.indices.contains(index + 1) {
+            NavigationStack {
+                FirmwareLibraryView(library: .releaseLabelsQAFixture(ProcessInfo.processInfo.arguments[index + 1]))
+            }
         } else if ProcessInfo.processInfo.arguments.contains("-firmware-library-layout-qa") {
             FirmwareLibraryLayoutQAView()
         } else if ProcessInfo.processInfo.arguments.contains("-firmware-library-identity-pending-qa") {

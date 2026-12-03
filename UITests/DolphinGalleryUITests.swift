@@ -346,8 +346,8 @@ final class UpdateSourceLayoutUITests: XCTestCase {
 
         drawer.tap()
         XCTAssertTrue(app.segmentedControls["firmware-channel-picker"].waitForExistence(timeout: 3))
-        XCTAssertTrue(app.staticTexts["Version 008"].exists)
-        XCTAssertTrue(app.staticTexts["Version 007"].exists)
+        XCTAssertTrue(app.staticTexts["Stable 008"].exists)
+        XCTAssertTrue(app.staticTexts["Stable 007"].exists)
         XCTAssertTrue(app.staticTexts["Installed"].isHittable)
         attach("Firmware release drawer - dark")
 
@@ -406,8 +406,8 @@ final class UpdateSourceLayoutUITests: XCTestCase {
         XCTAssertTrue(drawer.exists)
         drawer.tap()
         XCTAssertTrue(app.segmentedControls["firmware-channel-picker"].waitForExistence(timeout: 3))
-        XCTAssertTrue(app.staticTexts["Version 008"].exists)
-        XCTAssertTrue(app.staticTexts["Beta 002"].exists)
+        XCTAssertTrue(app.staticTexts["Dev 008"].exists)
+        XCTAssertTrue(app.staticTexts["Dev 008-002"].exists)
         attach("Firmware Dev history after stable promotion")
     }
 
@@ -431,7 +431,7 @@ final class UpdateSourceLayoutUITests: XCTestCase {
         let picker = app.segmentedControls["firmware-channel-picker"]
         XCTAssertTrue(picker.waitForExistence(timeout: 3))
         picker.buttons["Stable"].tap()
-        XCTAssertTrue(app.staticTexts["Version 010"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["Stable 010"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.buttons["Prepare t-flppr-fw-010"].isHittable)
         XCTAssertTrue(app.buttons["Prepare t-flppr-fw-010"].isEnabled)
         attach("Firmware Stable010 accessible from empty Dev - \(appearance)")
