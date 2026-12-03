@@ -46,7 +46,9 @@ jobs:
       - name: Verify full unit selection cannot be narrowed
         run: python3 scripts/test_ci_test_selection.py
       - name: Verify explicit catalog refresh and Auto release selection
-        run: python3 scripts/test_catalog_refresh_host.py
+        run: |
+          python3 scripts/test_catalog_refresh_host.py
+          python3 scripts/test_catalog_refresh_wiring.py
       - name: Verify existing releases cannot be overwritten
         run: python3 scripts/test_publish_immutable_host.py
       - name: Verify bounded ranged-read policy without Bluetooth

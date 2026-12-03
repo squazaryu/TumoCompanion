@@ -511,7 +511,7 @@ struct FirmwareLibraryView: View {
 
     private func retryLastTransfer() {
         guard let release = library.lastAttemptedRelease else {
-            library.refresh()
+            library.refresh(forceRemote: true)
             return
         }
         requestPreparation(of: release)

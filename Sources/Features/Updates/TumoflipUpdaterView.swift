@@ -697,7 +697,7 @@ struct TumoflipUpdaterView: View {
                 message: m,
                 actionTitle: "Retry",
                 action: { Task {
-                    await updater.reload(recover: hasFileChannel)
+                    await updater.reload(recover: hasFileChannel, forceRemote: true)
                     await updater.validateCompatibility()
                 } }
             )

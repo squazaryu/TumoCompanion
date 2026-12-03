@@ -59,7 +59,7 @@ struct PluginUpdatesDetailView: View {
                 Menu {
                     Button {
                         updater.resetBaseline()
-                        Task { await updater.check() }   // forces the baseline choice → re-scan
+                        Task { await updater.check(forceRemote: true) }   // forces the baseline choice → re-scan
                     } label: {
                         Label("Reset baseline / re-scan Flipper", systemImage: "arrow.clockwise.circle")
                     }
@@ -743,7 +743,7 @@ struct PluginUpdatesDetailView: View {
                 title: "Community apps check failed",
                 message: m,
                 actionTitle: "Retry",
-                action: { Task { await updater.check() } }
+                action: { Task { await updater.check(forceRemote: true) } }
             )
         }
     }
@@ -1023,6 +1023,6 @@ struct PluginReleasePickerView: View {
             ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } }
         }
         .refreshable { await updater.loadAvailableReleases(forceRemote: true) }
-        .task { if updater.availableReleases.isEmpty { await updater.loadAvailableReleases() } }
+        .task { await updater.loadAvailableReleases(forceRemote: true) }
     }
 }
