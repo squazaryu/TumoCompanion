@@ -86,7 +86,10 @@ struct RootView: View {
     @ViewBuilder
     var body: some View {
 #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("-panel-editor-qa") {
+        if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "-catalog-refresh-qa"),
+           ProcessInfo.processInfo.arguments.indices.contains(index + 1) {
+            CatalogRefreshQAView(mode: ProcessInfo.processInfo.arguments[index + 1])
+        } else if ProcessInfo.processInfo.arguments.contains("-panel-editor-qa") {
             FlipperPanelQAView()
         } else if ProcessInfo.processInfo.arguments.contains("-field-workflows-qa") {
             FieldWorkflowsQAView()

@@ -174,7 +174,8 @@ struct TumoflipPackageCatalogClient {
                 return try await GitHubAPIClient.shared.data(
                     from: components.url!,
                     maxAge: forceRemote ? 0 : nil,
-                    allowStaleOnError: !forceRemote
+                    allowStaleOnError: !forceRemote,
+                    forceRemote: forceRemote
                 ).data
             },
             assetFetch: { url, forceRemote in

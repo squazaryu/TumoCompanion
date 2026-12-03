@@ -204,6 +204,7 @@ final class FirmwareLibrary: ObservableObject {
     @Published private(set) var hasBeenOpened = false
 
     private let repo = "squazaryu/tumoflip"
+    private let catalogClient: GitHubAPIClient
     private let isDeviceReady: () -> Bool
     private let deviceInfoReader: () async throws -> [(String, String)]
     private var loadTask: Task<Void, Never>?
@@ -215,12 +216,14 @@ final class FirmwareLibrary: ObservableObject {
     private var backgroundExpired = false
 
     init(
+        catalogClient: GitHubAPIClient = .shared,
         isDeviceReady: @escaping () -> Bool = { FlipperBLE.shared.state == .ready },
         deviceInfoReader: @escaping () async throws -> [(String, String)] = {
             try await FlipperSystem().deviceInfo()
         }
     ) {
         self.isDeviceReady = isDeviceReady
+        self.catalogClient = catalogClient
         self.deviceInfoReader = deviceInfoReader
     }
 
@@ -267,11 +270,11 @@ final class FirmwareLibrary: ObservableObject {
         refresh()
     }
 
-    func refresh() {
+    func refresh(forceRemote: Bool = false) {
         guard loadTask == nil else { return }
         loadTask = Task { [weak self] in
             guard let self else { return }
-            await self.loadCatalog()
+            await self.loadCatalog(forceRemote: forceRemote)
             self.loadTask = nil
         }
     }
@@ -279,12 +282,12 @@ final class FirmwareLibrary: ObservableObject {
     /// Awaitable counterpart used by pull-to-refresh. The existing `refresh()` API is
     /// intentionally fire-and-forget for toolbar buttons and background loading; this
     /// variant keeps the refresh indicator visible until the catalog has settled.
-    func refreshAndWait() async {
+    func refreshAndWait(forceRemote: Bool = true) async {
         if let loadTask {
             await loadTask.value
-            return
+            if !forceRemote { return }
         }
-        refresh()
+        refresh(forceRemote: forceRemote)
         if let loadTask { await loadTask.value }
     }
 
@@ -497,7 +500,7 @@ final class FirmwareLibrary: ObservableObject {
         throw lastError
     }
 
-    private func loadCatalog() async {
+    private func loadCatalog(forceRemote: Bool) async {
         let prior = releases
         phase = .loading
         do {
@@ -510,7 +513,8 @@ final class FirmwareLibrary: ObservableObject {
                     URLQueryItem(name: "per_page", value: String(perPage)),
                     URLQueryItem(name: "page", value: String(page)),
                 ]
-                let result = try await GitHubAPIClient.shared.data(from: components.url!)
+                let result = try await catalogClient.data(
+                    from: components.url!, forceRemote: forceRemote)
                 guard let array = try JSONSerialization.jsonObject(with: result.data) as? [Any] else {
                     throw FirmwareLibraryError.invalidResponse
                 }

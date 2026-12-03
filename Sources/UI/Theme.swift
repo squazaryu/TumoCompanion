@@ -260,6 +260,7 @@ struct CardScroll<Content: View>: View {
         Group {
             if let refreshAction {
                 scrollContent
+                    .scrollBounceBehavior(.always, axes: .vertical)
                     .refreshable { await refreshAction() }
             } else {
                 scrollContent

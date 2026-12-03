@@ -516,7 +516,7 @@ struct PluginUpdatesDetailView: View {
 
     private func refreshCommunityApps() async {
         guard !busy else { return }
-        await updater.check()
+        await updater.check(forceRemote: true)
         if hasFileChannel { await updater.validateCompatibility() }
     }
 
@@ -955,9 +955,7 @@ private struct CommunityAppsHelpView: View {
     }
 }
 
-/// Lets you pin all-the-plugins to an exact GitHub release instead of always trusting
-/// "latest" — the escape hatch for a same-day follow-up build (tag suffixed p2, p3, …)
-/// that Auto hasn't reflected yet, or for deliberately rolling back.
+/// Manual pins are deliberate rollback choices; Auto follows the newest complete pack.
 struct PluginReleasePickerView: View {
     @ObservedObject var updater: PluginUpdater
     @Environment(\.dismiss) private var dismiss
@@ -972,7 +970,7 @@ struct PluginReleasePickerView: View {
                     HStack {
                         VStack(alignment: .leading, spacing: 1) {
                             Text("Auto").foregroundStyle(.primary)
-                            Text("Always use GitHub's latest release")
+                            Text("Newest complete published pack")
                                 .font(.caption2).foregroundStyle(.secondary)
                         }
                         Spacer()
@@ -1016,7 +1014,7 @@ struct PluginReleasePickerView: View {
             } header: {
                 Text("Recent releases")
             } footer: {
-                Text("xMasterX occasionally ships a same-day follow-up (tag suffixed p2, p3, …) — pick it here if Auto hasn't picked it up yet.")
+                Text("Auto checks the newest complete pack, including same-day follow-ups. Selecting a release here pins it until you choose Auto again.")
             }
         }
         .navigationTitle("Release")
@@ -1024,7 +1022,7 @@ struct PluginReleasePickerView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } }
         }
-        .refreshable { await updater.loadAvailableReleases() }
+        .refreshable { await updater.loadAvailableReleases(forceRemote: true) }
         .task { if updater.availableReleases.isEmpty { await updater.loadAvailableReleases() } }
     }
 }

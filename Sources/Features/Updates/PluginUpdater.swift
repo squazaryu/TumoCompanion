@@ -1650,22 +1650,24 @@ final class PluginUpdater: ObservableObject {
     @Published private(set) var pendingRouteCleanup: [PluginRouteCleanupCandidate] = []
     @Published private(set) var cleanupAssessments: [String: PluginRouteCleanupAssessment] = [:]
     private var cleanupAssessmentGeneration = 0
-    /// nil = always use GitHub's "latest" release; set = pin to this exact tag (e.g. to
-    /// pick up a same-day "p2" follow-up that "latest" hasn't reflected yet, or to roll
-    /// back to a known-good build). Persisted so the pin survives relaunches.
+    /// nil = newest complete published pack; otherwise keep this exact manual pin.
+    /// A refresh never silently switches a deliberate rollback back to Auto.
     @Published var manualReleaseTag: String? = PluginUpdater.loadManualReleaseTag()
     @Published var availableReleases: [PluginReleaseInfo] = []
     @Published var loadingReleases = false
+    private let communityCatalog: CommunityPackCatalogClient
 
     init(
         protectedAuditService: ProtectedPluginAuditService = .live(),
         cleanupJournalStore: PluginRouteCleanupJournalStore = .init(),
         persistenceDefaults: UserDefaults = .standard,
-        protectionMutationGate: PluginProtectionMutationGate? = nil
+        protectionMutationGate: PluginProtectionMutationGate? = nil,
+        communityCatalog: CommunityPackCatalogClient = .init()
     ) {
         self.protectedAuditService = protectedAuditService
         self.cleanupJournalStore = cleanupJournalStore
         self.persistenceDefaults = persistenceDefaults
+        self.communityCatalog = communityCatalog
         self.protectionMutationGate = protectionMutationGate
             ?? PluginProtectionMutationGate()
         excluded = Self.loadExcluded(defaults: persistenceDefaults)
@@ -1974,7 +1976,7 @@ final class PluginUpdater: ObservableObject {
 
     // MARK: - Check
 
-    func check() async {
+    func check(forceRemote: Bool = false) async {
         guard transactionGate.begin() else { return }
         defer { transactionGate.end() }
         let previousPhase = phase
@@ -1982,7 +1984,7 @@ final class PluginUpdater: ObservableObject {
         live.start(total: 0, title: "Community Pack", stage: .preparing, unit: .indeterminate)
         do {
             phase = .fetching
-            let (nextTag, assets) = try await latestRelease()
+            let (nextTag, assets) = try await latestRelease(forceRemote: forceRemote)
 
             phase = .downloading
             var manifest: [String: PluginUpdate] = [:]
@@ -3206,47 +3208,25 @@ final class PluginUpdater: ObservableObject {
 
     // MARK: - GitHub
 
-    /// Picks the release to use: the manual pin if one is set, otherwise GitHub's own
-    /// "latest" (most recently published non-draft, non-prerelease release).
-    private func latestRelease() async throws -> (String, [String: URL]) {
+    private func latestRelease(forceRemote: Bool) async throws -> (String, [String: URL]) {
 #if DEBUG
         if let testingRelease { return testingRelease }
 #endif
-        let path = manualReleaseTag.map { "releases/tags/\($0)" } ?? "releases/latest"
-        let url = URL(string: "https://api.github.com/repos/\(repo)/\(path)")!
-        let result = try await GitHubAPIClient.shared.data(from: url)
-        guard let obj = try JSONSerialization.jsonObject(with: result.data) as? [String: Any],
-              let tag = obj["tag_name"] as? String,
-              let assets = obj["assets"] as? [[String: Any]] else {
-            throw GitHubAPIError.invalidJSON
-        }
-        var map: [String: URL] = [:]
-        for a in assets {
-            if let name = a["name"] as? String, let u = a["browser_download_url"] as? String,
-               let url = URL(string: u) { map[name] = url }
-        }
-        return (tag, map)
+        let release = try await communityCatalog.release(
+            pinnedTag: manualReleaseTag, forceRemote: forceRemote)
+        return (release.tag, release.assets)
     }
 
     /// Fetches recent releases for the manual picker — newest first, capped at 20 (far
     /// more than anyone needs to page back through, and one request instead of paginating).
-    func loadAvailableReleases() async {
+    func loadAvailableReleases(forceRemote: Bool = false) async {
         loadingReleases = true
         defer { loadingReleases = false }
-        let url = URL(string: "https://api.github.com/repos/\(repo)/releases?per_page=20")!
-        guard let result = try? await GitHubAPIClient.shared.data(from: url),
-              let arr = try? JSONSerialization.jsonObject(with: result.data) as? [[String: Any]] else {
+        guard let releases = try? await communityCatalog.available(forceRemote: forceRemote) else {
             return
         }
-        let formatter = ISO8601DateFormatter()
-        availableReleases = arr.compactMap { r -> PluginReleaseInfo? in
-            guard let tag = r["tag_name"] as? String,
-                  let publishedRaw = r["published_at"] as? String,
-                  let published = formatter.date(from: publishedRaw),
-                  r["draft"] as? Bool != true, r["prerelease"] as? Bool != true else { return nil }
-            let assetNames = Set((r["assets"] as? [[String: Any]] ?? []).compactMap { $0["name"] as? String })
-            let hasPacks = assetNames.contains("all-the-apps-base.zip") && assetNames.contains("all-the-apps-extra.zip")
-            return PluginReleaseInfo(tag: tag, publishedAt: published, hasPacks: hasPacks)
+        availableReleases = releases.map {
+            PluginReleaseInfo(tag: $0.tag, publishedAt: $0.publishedAt, hasPacks: $0.hasPacks)
         }
     }
 
@@ -3255,7 +3235,7 @@ final class PluginUpdater: ObservableObject {
     func setManualReleaseTag(_ tag: String?) {
         manualReleaseTag = tag
         Self.saveManualReleaseTag(tag)
-        Task { await check() }
+        Task { await check(forceRemote: true) }
     }
 
     private static let manualReleaseTagKey = "pluginManualReleaseTag"
@@ -3489,6 +3469,14 @@ extension PluginUpdater {
 
     func seedCacheForTesting(_ cache: PluginCatalogCache) {
         saveCache(cache)
+    }
+
+    func configureCatalogRefreshForTesting(downloads: [URL: URL]) {
+        testingDownloads = downloads
+        testingDeviceIdentity = TumoflipDeviceIdentity(
+            firmwareVersion: "t-flppr-fw-012", originFork: "tumoflip",
+            firmwareCommit: nil, firmwareCommitDirty: nil, firmwareAPI: "88.23", hardwareTarget: 7)
+        manualReleaseTag = nil
     }
 
     func cacheForTesting() -> PluginCatalogCache? {

@@ -102,8 +102,8 @@ struct UpdatesView: View {
     /// or changes a file on the Flipper.
     private func refreshSources() async {
         guard !pluginBusy, !packages.busy, !firmware.busy, !esp32.busy else { return }
-        await updater.check()
-        await packages.reload(recover: hasFileChannel)
+        await updater.check(forceRemote: true)
+        await packages.reload(recover: hasFileChannel, forceRemote: true)
         await firmware.refreshAndWait()
         await esp32.refresh()
         await updater.validateCompatibility()
@@ -599,7 +599,7 @@ struct ProtectedAppsView: View {
         }
         .navigationTitle("Protected apps")
         .navigationBarTitleDisplayMode(.inline)
-        .refreshable { await updater.check() }
+        .refreshable { await updater.check(forceRemote: true) }
         .sheet(item: $selectedDetail) { detail in
             NavigationStack {
                 ProtectedAppDetailSheet(detail: detail)

@@ -150,6 +150,9 @@ enum PluginUpdateMonitor {
     }
 
     private static func latestTag(_ repo: String) async throws -> String {
+        if repo == "xMasterX/all-the-plugins" {
+            return try await CommunityPackCatalogClient().release(pinnedTag: nil).tag
+        }
         let url = URL(string: "https://api.github.com/repos/\(repo)/releases/latest")!
         let result = try await GitHubAPIClient.shared.data(from: url)
         guard let object = try JSONSerialization.jsonObject(with: result.data) as? [String: Any],

@@ -265,6 +265,63 @@ final class GitHubAPIClientTests: XCTestCase {
         }
     }
 
+    func testForcedRateLimitReportsFailureWithoutDiscardingLastCatalog() async throws {
+        let transport = StubTransport([
+            .success(response(200, data: json("29nov2026"))),
+            .success(response(429, headers: ["Retry-After": "60"])),
+        ])
+        let client = client(directory: temporaryDirectory(), transport: transport)
+        _ = try await client.data(from: url)
+        do {
+            _ = try await client.data(from: url, forceRemote: true)
+            XCTFail("Rate limiting is not a successful manual recheck")
+        } catch let error as GitHubAPIError {
+            XCTAssertEqual(error, .rateLimited(resetAt: Date(timeIntervalSince1970: 1060)))
+        }
+        let last = try await client.data(from: url)
+        XCTAssertEqual(last.data, json("29nov2026"))
+    }
+
+    func testInvalidAndOversizedForcedResponsesDoNotReplaceValidatedCache() async throws {
+        for (content, expected) in [(Data("invalid".utf8), GitHubAPIError.invalidJSON),
+                                    (Data(repeating: 0x20, count: 8 * 1024 * 1024 + 1), .responseTooLarge)] {
+            let transport = StubTransport([
+                .success(response(200, data: json("29nov2026"))),
+                .success(response(200, data: content)),
+            ])
+            let client = client(directory: temporaryDirectory(), transport: transport)
+            _ = try await client.data(from: url)
+            do {
+                _ = try await client.data(from: url, forceRemote: true)
+                XCTFail("Invalid network data cannot become the refreshed catalog")
+            } catch let error as GitHubAPIError { XCTAssertEqual(error, expected) }
+            let retained = try await client.data(from: url)
+            XCTAssertEqual(retained.data, json("29nov2026"))
+        }
+    }
+
+    func testServerFailureOnForcedRefreshIsNotHiddenByCache() async throws {
+        let transport = StubTransport([
+            .success(response(200, data: json("29nov2026"))),
+            .success(response(503)),
+        ])
+        let client = client(directory: temporaryDirectory(), transport: transport)
+        _ = try await client.data(from: url)
+        do {
+            _ = try await client.data(from: url, forceRemote: true)
+            XCTFail("Server failure must remain visible")
+        } catch let error as GitHubAPIError { XCTAssertEqual(error, .httpStatus(503)) }
+    }
+
+    func testEveryRefreshErrorHasAnActionableDescription() {
+        for error in [GitHubAPIError.invalidResponse, .invalidJSON, .responseTooLarge,
+                      .transportFailure, .authenticationExpired, .rateLimited(resetAt: nil),
+                      .rateLimited(resetAt: Date(timeIntervalSince1970: 1000)), .httpStatus(503)] {
+            XCTAssertFalse(error.localizedDescription.isEmpty)
+            XCTAssertFalse(error.localizedDescription.contains("NSURLError"))
+        }
+    }
+
     func testNonRateLimit403IsReportedAsHTTPFailure() async throws {
         let transport = StubTransport([
             .success(response(403, data: Data("forbidden".utf8))),

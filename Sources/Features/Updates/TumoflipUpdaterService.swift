@@ -601,13 +601,13 @@ final class TumoflipUpdater: ObservableObject {
     /// Combined entry/refresh used by the view. Sets `.checking` up front so the spinner
     /// shows instantly — even while the slower device-recover step runs (which otherwise
     /// left the phase untouched, so the screen looked frozen) — then fetches the release.
-    func reload(recover: Bool) async {
+    func reload(recover: Bool, forceRemote: Bool = false) async {
         guard transactionGate.begin() else { return }
         defer { transactionGate.end() }
         phase = .checking
         if recover { await recoverWithinTransaction() }
         if case .failed = phase { return }   // recover surfaced a real install error → stop here
-        await checkWithinTransaction()
+        await checkWithinTransaction(forceRemote: forceRemote)
     }
 
     /// Discover the latest tumoflip release, decode + validate its manifest, and note
@@ -618,7 +618,7 @@ final class TumoflipUpdater: ObservableObject {
         await checkWithinTransaction()
     }
 
-    private func checkWithinTransaction() async {
+    private func checkWithinTransaction(forceRemote: Bool = false) async {
         phase = .checking
         do {
             await refreshRoutingIdentity()
@@ -628,7 +628,8 @@ final class TumoflipUpdater: ObservableObject {
                 installedAPI: deviceIdentity?.firmwareAPI,
                 installedTarget: deviceIdentity?.hardwareTarget,
                 installedCommit: deviceIdentity?.firmwareCommit,
-                installedCommitDirty: deviceIdentity?.firmwareCommitDirty
+                installedCommitDirty: deviceIdentity?.firmwareCommitDirty,
+                forceRemote: forceRemote
             )
             catalogSelections = selections
             availableCatalogOptions = selections.map { selection in

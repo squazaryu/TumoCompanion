@@ -45,6 +45,8 @@ jobs:
         run: python3 scripts/test_snapshot_recovery_host.py
       - name: Verify full unit selection cannot be narrowed
         run: python3 scripts/test_ci_test_selection.py
+      - name: Verify explicit catalog refresh and Auto release selection
+        run: python3 scripts/test_catalog_refresh_host.py
       - name: Verify existing releases cannot be overwritten
         run: python3 scripts/test_publish_immutable_host.py
       - name: Verify bounded ranged-read policy without Bluetooth
@@ -112,6 +114,7 @@ jobs:
             -only-testing:UnleashedUITests/FieldReportsUITests \
             -only-testing:UnleashedUITests/FieldWorkflowsUITests \
             -only-testing:UnleashedUITests/ConnectionStatusUITests \
+            -only-testing:UnleashedUITests/CatalogRefreshUITests \
             -resultBundlePath build/ManagedPackages.xcresult \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
       - name: Upload managed package test results

@@ -108,7 +108,7 @@ struct TumoflipUpdaterView: View {
 
     private func refreshPackages() async {
         guard !updater.busy else { return }
-        await updater.reload(recover: hasFileChannel)
+        await updater.reload(recover: hasFileChannel, forceRemote: true)
         await updater.validateCompatibility()
     }
 
