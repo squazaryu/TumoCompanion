@@ -10,7 +10,7 @@ final class FirmwareReleaseLabelUITests: XCTestCase {
                 app.buttons["firmware-releases-drawer-toggle"].tap()
                 XCTAssertTrue(app.staticTexts[label].waitForExistence(timeout: 5))
                 XCTAssertFalse(app.staticTexts["Version 012"].exists)
-                XCTAssertTrue(app.staticTexts["t-flppr-fw-012"].exists,
+                XCTAssertTrue(app.staticTexts.matching(identifier: "t-flppr-fw-012").firstMatch.exists,
                               "The installed identity must remain separate from a catalog label")
                 attach("Firmware single \(mode) - \(appearance)")
                 app.terminate()
