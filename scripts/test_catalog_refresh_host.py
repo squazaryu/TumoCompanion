@@ -12,6 +12,9 @@ with tempfile.TemporaryDirectory(prefix="tumo-catalog-refresh-") as directory:
     tests.mkdir(parents=True)
     for name in ["GitHubAPIClient.swift", "GitHubCredentials.swift"]:
         (logic / name).symlink_to(root / "Sources/Features/Updates" / name)
+    catalog = root / "Sources/Features/Updates/CommunityPackCatalog.swift"
+    if catalog.exists():
+        (logic / catalog.name).symlink_to(catalog)
     (logic / "Cancellation.swift").write_text('''import Foundation
 enum UpdateTaskCancellation {
  static func isCancellation(_ error: Error) -> Bool {
@@ -19,8 +22,8 @@ enum UpdateTaskCancellation {
  }
 }
 ''')
-    (tests / "GitHubAPIClientTests.swift").write_text(
-        (root / "Tests/GitHubAPIClientTests.swift").read_text().replace(
+    for name in ["GitHubAPIClientTests.swift", "CommunityPackCatalogTests.swift"]:
+        (tests / name).write_text((root / "Tests" / name).read_text().replace(
             "@testable import UnleashedCompanion", "@testable import ReleaseRefreshLogic"))
     (work / "Package.swift").write_text('''// swift-tools-version: 5.9
 import PackageDescription
