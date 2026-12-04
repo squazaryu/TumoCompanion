@@ -1,5 +1,5 @@
 {
-  "release_tag": "2dec2026",
+  "release_tag": "3dec2026",
   "stems": {
     "24cxxprog": "Programmers",
     "4inrow": "Board",
@@ -367,6 +367,7 @@
     "videopoker": "Board",
     "vin_decoder": "Calculators",
     "vk_thermo": "NFC",
+    "volt_probe": "GPIO",
     "wav_player": "Players",
     "wave": "Arcade",
     "wch_swio_flasher": "Programmers",
