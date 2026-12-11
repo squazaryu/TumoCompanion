@@ -1,5 +1,5 @@
 {
-  "release_tag": "9dec2026",
+  "release_tag": "11dec2026p2",
   "stems": {
     "24cxxprog": "Programmers",
     "4inrow": "Board",
@@ -87,6 +87,7 @@
     "fake_chip_detector": "Programmers",
     "fdxb_maker": "RFID",
     "fighterjet": "Arcade",
+    "filter_scout": "MIFARE",
     "flame_rng": "Infrared",
     "flappy_bird": "Arcade",
     "flashlight": "GPIO",
