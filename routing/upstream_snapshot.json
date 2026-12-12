@@ -1,5 +1,5 @@
 {
-  "release_tag": "11dec2026p2",
+  "release_tag": "12dec2026",
   "stems": {
     "24cxxprog": "Programmers",
     "4inrow": "Board",
@@ -87,7 +87,7 @@
     "fake_chip_detector": "Programmers",
     "fdxb_maker": "RFID",
     "fighterjet": "Arcade",
-    "filter_scout": "MIFARE",
+    "filter_scout": "Access",
     "flame_rng": "Infrared",
     "flappy_bird": "Arcade",
     "flashlight": "GPIO",
@@ -160,7 +160,6 @@
     "i2ctools": "GPIO",
     "ibutton_converter": "iButton",
     "iconedit": "Editors",
-    "il_check": "MIFARE",
     "ina_meter": "Sensors",
     "ir_intervalometer": "Infrared",
     "ir_raw_edit": "Infrared",
