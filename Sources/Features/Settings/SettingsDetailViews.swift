@@ -6,6 +6,7 @@ struct ConnectivitySettingsView: View {
     @EnvironmentObject private var ble: FlipperBLE
     @EnvironmentObject private var deviceServices: DeviceServiceCoordinator
     @ObservedObject private var buddy = BuddyRelay.shared
+    @State private var confirmForgetSavedFlipper = false
 
     var body: some View {
         CardScroll {
@@ -17,6 +18,30 @@ struct ConnectivitySettingsView: View {
                 .tint(Theme.accent)
                 Text("Allows Bluetooth events and reconnection while backgrounded. iOS can still suspend or terminate the app; force-quitting prevents automatic recovery. Channel checks run only in the foreground and yield to transfers.")
                     .settingsDescription()
+            }
+
+            SectionCard(title: "Saved Flipper", systemImage: "arrow.triangle.2.circlepath") {
+                Button(role: .destructive) {
+                    confirmForgetSavedFlipper = true
+                } label: {
+                    Label("Forget saved Flipper and scan", systemImage: "trash")
+                }
+                .accessibilityIdentifier("ble-forget-saved-flipper")
+                Text("Clears the last Flipper identifier used for automatic reconnection and starts a fresh scan. Use this after resetting the Flipper's Bluetooth keys, replacing the device, or if the app keeps reconnecting to a stale link.")
+                    .settingsDescription()
+                if ble.state == .scanning {
+                    Text("Scanning for Flippers…")
+                        .font(.caption2)
+                        .foregroundStyle(Theme.info)
+                }
+            }
+            .alert("Forget saved Flipper?", isPresented: $confirmForgetSavedFlipper) {
+                Button("Cancel", role: .cancel) {}
+                Button("Forget and scan", role: .destructive) {
+                    ble.forgetSavedConnection()
+                }
+            } message: {
+                Text("The saved Flipper identifier will be removed from this iPhone. Pairing in iOS Settings is not changed.")
             }
 
             SectionCard(title: "Device services", systemImage: "iphone.and.arrow.forward") {

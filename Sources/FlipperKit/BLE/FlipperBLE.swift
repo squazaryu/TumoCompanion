@@ -64,6 +64,17 @@ enum BLEReconnectPolicy {
         let index = min(max(attempt - 1, 0), delays.count - 1)
         return delays[index]
     }
+
+    /// A cached peripheral can stay connectable while its GATT handles or bond no
+    /// longer work. After repeated ready timeouts or connect failures, stop trying
+    /// that identifier and scan for a live advertisement instead.
+    static func shouldForgetSavedPeer(afterReadyTimeoutAttempts attempts: Int) -> Bool {
+        attempts >= 2
+    }
+
+    static func shouldForgetSavedPeer(afterConnectFailures attempts: Int) -> Bool {
+        attempts >= 3
+    }
 }
 
 struct DiscoveredFlipper: Identifiable, Equatable {
@@ -134,6 +145,7 @@ final class FlipperBLE: NSObject, ObservableObject {
     private var reconnectAttempts = 0
     private let maxReconnectAttempts = 5
     private var connectFailureAttempts = 0
+    private var readyTimeoutAttempts = 0
 
     /// Keep the BLE link alive in the background: a timeout-less standing connect that
     /// iOS holds across suspension / app relaunch, with unbounded reconnect, so Flipper
@@ -272,6 +284,49 @@ final class FlipperBLE: NSObject, ObservableObject {
 
     func startScan() {
         queue.async { [weak self] in self?.startScanOnQueue() }
+    }
+
+    /// Forget the last peripheral saved for automatic reconnect and start a fresh
+    /// name scan. Useful when iOS still has a stale bond / cached peripheral after
+    /// the Flipper's BLE keys were reset, or when the Flipper was replaced.
+    func forgetSavedConnection() {
+        queue.async { [weak self] in
+            self?.forgetSavedConnectionOnQueue(scan: true)
+        }
+    }
+
+    private func forgetSavedConnectionOnQueue(scan: Bool) {
+        UserDefaults.standard.removeObject(forKey: lastDeviceKey)
+        wantsConnectID = nil
+        userInitiatedDisconnect = false
+        reconnectAttempts = 0
+        connectFailureAttempts = 0
+        readyTimeoutAttempts = 0
+        readyGen &+= 1
+        connectGen &+= 1
+        if let p = peripheral {
+            central.cancelPeripheralConnection(p)
+            peripheral = nil
+        }
+        clearDiscoveredCharacteristics()
+        DispatchQueue.main.async {
+            self.discovered = []
+            self.state = .disconnected
+        }
+        guard scan else { return }
+        // Give CoreBluetooth a moment to tear down the old link before scanning.
+        queue.asyncAfter(deadline: .now() + 1.0) { [weak self] in
+            guard let self, self.central.state == .poweredOn else { return }
+            self.startFreshScanOnQueue()
+        }
+    }
+
+    private func startFreshScanOnQueue() {
+        DispatchQueue.main.async {
+            self.discovered = []
+            self.state = .scanning
+        }
+        central.scanForPeripherals(withServices: nil, options: nil)
     }
 
     private func startScanOnQueue() {
@@ -630,6 +685,13 @@ final class FlipperBLE: NSObject, ObservableObject {
             guard self.state == .connecting || self.state == .connected else { return }
             guard !self.readiness.serialReady else { return }
             guard !self.userInitiatedDisconnect else { return }
+            self.readyTimeoutAttempts += 1
+            if BLEReconnectPolicy.shouldForgetSavedPeer(
+                afterReadyTimeoutAttempts: self.readyTimeoutAttempts) {
+                blelog.error("BLE ready timed out repeatedly — forgetting saved peripheral and scanning")
+                self.forgetSavedConnectionOnQueue(scan: true)
+                return
+            }
             blelog.error("BLE ready timed out — forcing clean reconnect")
             self.clearDiscoveredCharacteristics()
             self.central.cancelPeripheralConnection(p)   // → didDisconnect → keep-alive reconnect re-arms
@@ -813,6 +875,11 @@ extension FlipperBLE: CBCentralManagerDelegate {
 
         connectFailureAttempts += 1
         let attempt = connectFailureAttempts
+        if BLEReconnectPolicy.shouldForgetSavedPeer(afterConnectFailures: attempt) {
+            blelog.notice("BLE connect failed repeatedly — forgetting saved peripheral and scanning")
+            forgetSavedConnectionOnQueue(scan: true)
+            return
+        }
         let delay = BLEReconnectPolicy.retryDelay(forFailureAttempt: attempt)
         blelog.notice("keep-alive reconnect scheduled: attempt=\(attempt), delay=\(delay)s")
         DispatchQueue.main.async { self.state = .connecting }
@@ -928,6 +995,7 @@ extension FlipperBLE: CBPeripheralDelegate {
     private func advanceReadiness() {
         if readiness.takeSerialReady() {
             readyGen &+= 1   // reached app-level readiness → disarm the ready watchdog
+            readyTimeoutAttempts = 0
             blelog.notice("BLE serial notifications confirmed")
             // Buffer starts empty → we may send a full RX buffer before the first
             // flow-control notification. (Don't READ the initial value: it can be

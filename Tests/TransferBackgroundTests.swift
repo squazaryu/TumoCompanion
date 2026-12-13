@@ -226,4 +226,18 @@ final class BLEKeepAliveReconnectPolicyTests: XCTestCase {
             )
         }
     }
+
+    func testRepeatedReadyTimeoutsForgetTheSavedPeer() {
+        XCTAssertFalse(BLEReconnectPolicy.shouldForgetSavedPeer(afterReadyTimeoutAttempts: 0))
+        XCTAssertFalse(BLEReconnectPolicy.shouldForgetSavedPeer(afterReadyTimeoutAttempts: 1))
+        XCTAssertTrue(BLEReconnectPolicy.shouldForgetSavedPeer(afterReadyTimeoutAttempts: 2))
+        XCTAssertTrue(BLEReconnectPolicy.shouldForgetSavedPeer(afterReadyTimeoutAttempts: 3))
+    }
+
+    func testRepeatedConnectFailuresForgetTheSavedPeer() {
+        XCTAssertFalse(BLEReconnectPolicy.shouldForgetSavedPeer(afterConnectFailures: 0))
+        XCTAssertFalse(BLEReconnectPolicy.shouldForgetSavedPeer(afterConnectFailures: 2))
+        XCTAssertTrue(BLEReconnectPolicy.shouldForgetSavedPeer(afterConnectFailures: 3))
+        XCTAssertTrue(BLEReconnectPolicy.shouldForgetSavedPeer(afterConnectFailures: 4))
+    }
 }
