@@ -19,13 +19,21 @@
         "https://raw.githubusercontent.com/squazaryu/TumoCompanion/main/screenshots/settings.png",
         "https://raw.githubusercontent.com/squazaryu/TumoCompanion/main/screenshots/onboarding.png"
       ],
-      "version": "1.13.4",
+      "version": "1.13.5",
       "versionDate": "2026-12-14",
-      "versionDescription": "# TumoCompanion 1.13.4 \u2014 Community transfer chunking\n\n- Storage writes now use **4 KiB** RPC frames instead of 512-byte frames. The\n  firmware drains its 1 KiB RPC stream while decoding a frame, so a 4 KiB\n  Storage frame is safe while cutting the per-file round-trip count by 8\u00d7.\n- The final-response stall allowance for a storage write is now 120 s. A large\n  FAP can reach 100% locally while the Flipper is still flushing its last block\n  to SD; the previous 60 s window turned that into a retry.\n- This targets large Community Pack installs, where 512-byte frames made a\n  multi-megabyte app tens of thousands of tiny writes and increased the chance\n  of a timeout/retry during a BLE install.\n- No firmware or catalog format change.\n\n## Update and use\n\nRefresh the existing TumoCompanion source in Feather and install **1.13.4 (296)** with your own signing certificate. Do not add a duplicate source. No firmware or FW Packages update is required.\n\nThis release is published as a **prerelease** because the 4 KiB transfer path still needs device acceptance on a large Community app. It is installable through the Feather source; after hardware acceptance it can be promoted.\n\nFor the focused test, select only a large app such as `princeofarabia` (755 KB) or `esp_flasher` (7 MB) rather than reinstalling all 366 changes.\n\nLocal unsigned IPA: `build/TumoCompanion-unsigned.ipa`",
-      "downloadURL": "https://github.com/squazaryu/TumoCompanion/releases/download/v1.13.4/TumoCompanion-unsigned.ipa",
-      "size": 26728088,
+      "versionDescription": "# TumoCompanion 1.13.5\n\n## Transfer tuning\n\n- Added **Settings \u2192 Connectivity \u2192 Transfer \u2192 RPC chunk size**, selectable from **4\u20138 KiB**.\n- The value is persisted and used for every Storage write, including Community app installs and firmware staging.\n- Default remains **4 KiB**.\n- The effective ceiling is the Flipper firmware RPC buffer. Use **8 KiB only after flashing a firmware build with an 8 KiB `RPC_BUFFER_SIZE`**; older firmware clamps the effective window back to its advertised credit.\n\n## Firmware companion build\n\n- The matching `t-dev-012-010` firmware test build uses `RPC_BUFFER_SIZE = 8192` and advertises that larger credit window over BLE.\n- Hardware speed measurement is still required before publishing a stable firmware release.\n\nNo catalog, FAP format or on-device file layout changed.",
+      "downloadURL": "https://github.com/squazaryu/TumoCompanion/releases/download/v1.13.5/TumoCompanion-unsigned.ipa",
+      "size": 26734950,
       "minOSVersion": "17.0",
       "versions": [
+        {
+          "version": "1.13.5",
+          "date": "2026-12-14",
+          "localizedDescription": "# TumoCompanion 1.13.5\n\n## Transfer tuning\n\n- Added **Settings \u2192 Connectivity \u2192 Transfer \u2192 RPC chunk size**, selectable from **4\u20138 KiB**.\n- The value is persisted and used for every Storage write, including Community app installs and firmware staging.\n- Default remains **4 KiB**.\n- The effective ceiling is the Flipper firmware RPC buffer. Use **8 KiB only after flashing a firmware build with an 8 KiB `RPC_BUFFER_SIZE`**; older firmware clamps the effective window back to its advertised credit.\n\n## Firmware companion build\n\n- The matching `t-dev-012-010` firmware test build uses `RPC_BUFFER_SIZE = 8192` and advertises that larger credit window over BLE.\n- Hardware speed measurement is still required before publishing a stable firmware release.\n\nNo catalog, FAP format or on-device file layout changed.",
+          "downloadURL": "https://github.com/squazaryu/TumoCompanion/releases/download/v1.13.5/TumoCompanion-unsigned.ipa",
+          "size": 26734950,
+          "minOSVersion": "17.0"
+        },
         {
           "version": "1.13.4",
           "date": "2026-12-14",
