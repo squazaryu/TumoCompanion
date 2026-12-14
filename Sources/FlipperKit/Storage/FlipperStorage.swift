@@ -16,8 +16,13 @@ struct UploadProgress: Equatable {
 /// "upload whole folders, not one file at a time" requirement.
 final class FlipperStorage {
     let rpc: FlipperRPC
-    /// Max payload per WriteRequest chunk. Stays well under BLE/serial limits.
-    private let chunkSize = 512
+    /// Max payload per WriteRequest chunk. The RPC stream is flow-controlled at
+    /// 1024-byte credit, but one Storage frame may carry more than that: the
+    /// firmware drains the stream while decoding. 512-byte frames made a 7 MB
+    /// community app tens of thousands of tiny RPC round trips and exposed the
+    /// transfer to repeated timeouts; 4 KiB keeps each frame well inside the
+    /// protobuf byte-array limit while cutting that overhead by 8×.
+    private let chunkSize = 4 * 1024
 
     /// Fires (with the written path) after every successful write/upload, so
     /// any list view showing device contents can re-sync itself. Shared across
@@ -280,8 +285,13 @@ final class FlipperStorage {
         // without progress; a genuinely dead link is still caught within ~60s of going
         // quiet, same as before this used to be a single fixed 300s ceiling on the whole
         // transfer (which large files could exceed even while healthy).
+        // 4 KiB frames keep the staging path from turning a large FAP into tens of
+        // thousands of 512-byte RPC round trips. Keep a generous final-response
+        // stall allowance: the Flipper can still be flushing the last block to SD
+        // after the app has queued every byte, which is exactly the 100%-then-retry
+        // pattern seen on large Community apps.
         _ = try await rpc.commandStreaming(
-            timeout: 60,
+            timeout: 120,
             onFrameSent: { sent in progress?(min(sent * chunk, total)) },
             shouldStop: isStopRequested,
             configures

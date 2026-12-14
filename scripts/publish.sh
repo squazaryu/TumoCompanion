@@ -79,6 +79,7 @@ if gh release view "v$VER" --repo "$REPO" >/dev/null 2>&1; then
   exit 1
 fi
 gh release create "v$VER" --repo "$REPO" --verify-tag --target "$SOURCE_COMMIT" \
+  ${PUBLISH_PRERELEASE:+--prerelease} \
   --title "TumoCompanion $VER" --notes "$NOTES" "$IPA"
 ASSET_NAME=$(gh release view "v$VER" --repo "$REPO" --json assets \
   --jq ".assets[] | select(.name == \"$ASSET\") | .name")
