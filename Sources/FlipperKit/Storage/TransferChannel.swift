@@ -21,6 +21,25 @@ enum TransferChannel: String, Codable, Equatable {
     }
 }
 
+/// Shared transfer tuning persisted in UserDefaults. The firmware owns the
+/// actual RPC credit window (`RPC_BUFFER_SIZE`); this chooses how many bytes
+/// the phone packs into one Storage request. Values above the firmware's
+/// buffer are clamped by the transport's credit handshake.
+enum TransferTuning {
+    static let chunkKiBKey = "transfer.chunkKiB"
+    static let defaultChunkKiB = 4
+    static let minimumChunkKiB = 4
+    static let maximumChunkKiB = 8
+
+    static func chunkBytes(defaults: UserDefaults = .standard) -> Int {
+        let stored = defaults.integer(forKey: chunkKiBKey)
+        let valid = stored == 0
+            ? defaultChunkKiB
+            : min(maximumChunkKiB, max(minimumChunkKiB, stored))
+        return valid * 1024
+    }
+}
+
 protocol DeviceFileStore {
     var channel: TransferChannel { get }
 

@@ -34,10 +34,22 @@ final class SettingsStore: ObservableObject {
     @Published var onboardingDone: Bool {
         didSet { UserDefaults.standard.set(onboardingDone, forKey: "onboardingDone") }
     }
+    @Published var transferChunkKiB: Int {
+        didSet {
+            UserDefaults.standard.set(transferChunkKiB, forKey: TransferTuning.chunkKiBKey)
+        }
+    }
 
     private init() {
         let raw = UserDefaults.standard.string(forKey: "appearanceMode") ?? AppearanceMode.dark.rawValue
         appearance = AppearanceMode(rawValue: raw) ?? .dark
         onboardingDone = UserDefaults.standard.bool(forKey: "onboardingDone")
+        let storedChunk = UserDefaults.standard.integer(forKey: TransferTuning.chunkKiBKey)
+        transferChunkKiB = storedChunk == 0
+            ? TransferTuning.defaultChunkKiB
+            : min(
+                TransferTuning.maximumChunkKiB,
+                max(TransferTuning.minimumChunkKiB, storedChunk)
+            )
     }
 }

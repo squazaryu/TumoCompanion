@@ -17,12 +17,14 @@ struct UploadProgress: Equatable {
 final class FlipperStorage {
     let rpc: FlipperRPC
     /// Max payload per WriteRequest chunk. The RPC stream is flow-controlled at
-    /// 1024-byte credit, but one Storage frame may carry more than that: the
-    /// firmware drains the stream while decoding. 512-byte frames made a 7 MB
-    /// community app tens of thousands of tiny RPC round trips and exposed the
-    /// transfer to repeated timeouts; 4 KiB keeps each frame well inside the
-    /// protobuf byte-array limit while cutting that overhead by 8×.
-    private let chunkSize = 4 * 1024
+    /// the firmware's `RPC_BUFFER_SIZE`, but one Storage frame may carry more
+    /// than that: the firmware drains the stream while decoding. 512-byte
+    /// frames made a 7 MB community app tens of thousands of tiny RPC round
+    /// trips and exposed the transfer to repeated timeouts; 4 KiB keeps each
+    /// frame well inside the protobuf byte-array limit while cutting that
+    /// overhead by 8×. The value is user-tunable (4–8 KiB) for hardware with a
+    /// correspondingly larger RPC credit window.
+    private var chunkSize: Int { TransferTuning.chunkBytes() }
 
     /// Fires (with the written path) after every successful write/upload, so
     /// any list view showing device contents can re-sync itself. Shared across

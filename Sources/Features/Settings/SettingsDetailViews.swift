@@ -5,6 +5,7 @@ import UserNotifications
 struct ConnectivitySettingsView: View {
     @EnvironmentObject private var ble: FlipperBLE
     @EnvironmentObject private var deviceServices: DeviceServiceCoordinator
+    @EnvironmentObject private var settings: SettingsStore
     @ObservedObject private var buddy = BuddyRelay.shared
     @State private var confirmForgetSavedFlipper = false
 
@@ -17,6 +18,28 @@ struct ConnectivitySettingsView: View {
                 }
                 .tint(Theme.accent)
                 Text("Allows Bluetooth events and reconnection while backgrounded. iOS can still suspend or terminate the app; force-quitting prevents automatic recovery. Channel checks run only in the foreground and yield to transfers.")
+                    .settingsDescription()
+            }
+
+            SectionCard(title: "Transfer", systemImage: "arrow.up.arrow.down") {
+                HStack {
+                    Label("RPC chunk size", systemImage: "square.stack.3d.up")
+                    Spacer()
+                    Text("\(settings.transferChunkKiB) KiB")
+                        .font(.system(.footnote, design: .monospaced))
+                        .foregroundStyle(Theme.accent)
+                }
+                Slider(
+                    value: Binding(
+                        get: { Double(settings.transferChunkKiB) },
+                        set: { settings.transferChunkKiB = Int($0.rounded()) }
+                    ),
+                    in: Double(TransferTuning.minimumChunkKiB)...Double(TransferTuning.maximumChunkKiB),
+                    step: 1
+                )
+                .tint(Theme.accent)
+                .accessibilityIdentifier("transfer-chunk-size")
+                Text("Larger chunks cut BLE round trips for apps and firmware staging. The effective limit is the Flipper firmware RPC buffer; use 8 KiB only with a firmware build that advertises at least that much credit.")
                     .settingsDescription()
             }
 
