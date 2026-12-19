@@ -12,18 +12,52 @@ private enum ConsoleRendererFixture: String {
     }
 }
 
+/// Retrying a scan cannot fix either of these system-level states.
+struct HomeConnectionGuidance {
+    let title: String
+    let message: String
+
+    init?(_ state: FlipperConnectionState) {
+        switch state {
+        case .poweredOff:
+            title = "Bluetooth is off"
+            message = "Turn on Bluetooth in iPhone Settings, then return to Home."
+        case .unauthorized:
+            title = "Bluetooth access is off"
+            message = "Allow TumoCompanion in Settings → Privacy & Security → Bluetooth."
+        default:
+            return nil
+        }
+    }
+}
+
+/// Stopping discovery intentionally preserves the last results. Keep the
+/// manual refresh reachable from that same menu until a new scan starts.
+enum HomeDiscoveryControls: Equatable {
+    case none
+    case nearby(refresh: Bool)
+    case refresh
+
+    init(state: FlipperConnectionState, hasResults: Bool) {
+        switch state {
+        case .disconnected: self = hasResults ? .nearby(refresh: true) : .refresh
+        case .scanning, .connecting: self = hasResults ? .nearby(refresh: false) : .none
+        case .connected, .ready: self = .refresh
+        case .poweredOff, .unauthorized: self = .none
+        }
+    }
+}
+
 /// Compact Home dashboard for the connected Flipper.
 ///
-/// The console is the single source of truth for device and screen state. The
-/// remaining surfaces are compact, two-column widgets so the useful state is
-/// visible without a long launcher page or duplicated activity indicators.
+/// Children observe their own frame and update streams. A new mirrored frame
+/// must not cause the entire dashboard layout to be recalculated.
 struct LiveDeckHomeView: View {
     @EnvironmentObject private var ble: FlipperBLE
-    @EnvironmentObject private var control: FlipperControl
-    @EnvironmentObject private var updates: UpdatesCoordinator
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @Binding var path: [HomeTileID]
+    @ObservedObject private var homeLayout = HomeLayoutStore.shared
     let refreshAction: () async -> Void
 
     #if DEBUG
@@ -52,39 +86,145 @@ struct LiveDeckHomeView: View {
         path.append(tile)
     }
 
-    var body: some View {
-        ZStack(alignment: .bottom) {
-            CardScroll(refreshAction: refreshAction) {
-                LiveDeckConsoleCard(
-                    onScreen: { navigate(.screen) },
-                    onNavigate: navigate,
-                    automationPreview: automationPreview,
-                    previewStatus: connectionPreview,
-                    rendererFixture: rendererFixture
-                )
+    private var moreTools: [HomeToolSpec] {
+        HomeToolCatalog.all.filter { !homeLayout.isToolQuickAccess($0.id) }
+    }
 
-                LiveDeckNearbyCard()
+    @Environment(\.dynamicTypeSize) private var type
+    @State private var showTools = false
+    @State private var refreshing = false
+    @State private var showingGuidance = false
 
-                VStack(spacing: 10) {
-                    // Keep these surfaces full width. A mixed LazyVGrid made
-                    // gridCellColumns(2) unreliable on older iOS 17 layouts.
-                    LiveDeckSourcesCard(
-                        onOpenCenter: { navigate(.updates) },
-                        onNavigate: navigate,
-                        automationPreview: automationPreview
-                    )
-                    LiveDeckToolsQuickAccessCard(onNavigate: navigate)
-                }
+    private var guidance: HomeConnectionGuidance? {
+        automationPreview ? nil : HomeConnectionGuidance(ble.state)
+    }
 
-                // Leave room for the fixed folder tab without making the tab
-                // part of the scrolling content.
-                Color.clear.frame(height: 34)
-            }
-
-            LiveDeckToolsDrawer(onNavigate: navigate)
+    private func refresh() {
+        guard !refreshing else { return }
+        refreshing = true
+        Task {
+            defer { refreshing = false }
+            await refreshAction()
         }
-        .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: ble.state)
-        .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: control.streaming)
+    }
+
+    var body: some View {
+        GeometryReader { proxy in
+            let layout = DashboardLayout(size: proxy.size, type: type, toolCount: homeLayout.toolsQuickAccessIDs.count)
+            ZStack(alignment: .bottom) {
+                Group {
+                    if layout.wide {
+                        HStack(alignment: .top, spacing: layout.gap) {
+                            VStack(spacing: layout.gap) {
+                                console(layout)
+                                quickAccess(layout)
+                            }
+                            .frame(minWidth: layout.iconTools ? 286 : nil)
+                            VStack(spacing: layout.gap) {
+                                sources(layout)
+                                toolsButton
+                            }
+                        }
+                    } else {
+                        VStack(spacing: layout.gap) {
+                            console(layout)
+                            sources(layout)
+                            quickAccess(layout)
+                            toolsButton
+                        }
+                    }
+                }
+                .frame(maxWidth: layout.wide ? 1060 : 600)
+                .padding(.horizontal, proxy.size.width < 365 ? 8 : 12)
+                .padding(.vertical, layout.inset)
+                .accessibilityHidden(showTools)
+                // A short pan used to be cancelled by the enclosing scroll
+                // view. Preserve that distinction now the dashboard is fixed:
+                // a drag must never activate the source under the finger.
+                .highPriorityGesture(DragGesture(minimumDistance: 12))
+
+                if showTools {
+                    Color.black.opacity(0.25)
+                        .contentShape(Rectangle())
+                        .onTapGesture { showTools = false }
+                        .accessibilityHidden(true)
+                    LiveDeckToolsPanel(tools: moreTools, wide: layout.wide, isOpen: $showTools, onNavigate: navigate)
+                        .frame(maxWidth: layout.wide ? 900 : 570)
+                        .padding(.horizontal, 12)
+                        .padding(.bottom, layout.inset)
+                        .accessibilityAddTraits(.isModal)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
+            .animation(reduceMotion ? nil : .snappy(duration: 0.25), value: showTools)
+        }
+        .background(Color(.systemGroupedBackground))
+        .onDisappear { showTools = false }
+        .onChange(of: path) { showTools = false }
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                if let guidance {
+                    Button { showingGuidance = true } label: {
+                        Image(systemName: "exclamationmark.circle")
+                    }
+                    .accessibilityLabel(guidance.title)
+                    .accessibilityHint("Shows instructions for reconnecting")
+                } else {
+                    switch HomeDiscoveryControls(state: ble.state, hasResults: !ble.discovered.isEmpty) {
+                    case .nearby(let allowRefresh):
+                        NearbyFlipperMenu(onRefresh: allowRefresh && !refreshing ? refresh : nil)
+                    case .refresh:
+                        Button(action: refresh) {
+                            Image(systemName: "arrow.clockwise")
+                        }
+                        .disabled(refreshing)
+                        .accessibilityLabel("Refresh connection")
+                    case .none:
+                        EmptyView()
+                    }
+                }
+            }
+        }
+        .alert(guidance?.title ?? "Bluetooth", isPresented: $showingGuidance, presenting: guidance) { _ in
+            Button("OK", role: .cancel) {}
+        } message: { item in
+            Text(item.message)
+        }
+    }
+
+    private func console(_ layout: DashboardLayout) -> some View {
+        LiveDeckConsoleCard(
+            onScreen: { navigate(.screen) },
+            onNavigate: navigate,
+            automationPreview: automationPreview,
+            previewStatus: connectionPreview,
+            rendererFixture: rendererFixture,
+            compact: layout.compact
+        )
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .frame(height: layout.consoleHeight)
+    }
+
+    private func sources(_ layout: DashboardLayout) -> some View {
+        LiveDeckSourcesCard(
+            onOpenCenter: { navigate(.updates) },
+            onNavigate: navigate,
+            automationPreview: automationPreview,
+            layout: layout
+        )
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .frame(height: layout.sourcesHeight, alignment: .top)
+    }
+
+    private func quickAccess(_ layout: DashboardLayout) -> some View {
+        LiveDeckToolsQuickAccessCard(tools: homeLayout.toolsQuickAccessTiles, layout: layout, onNavigate: navigate)
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            .frame(height: layout.quickHeight, alignment: .top)
+    }
+
+    private var toolsButton: some View {
+        LiveDeckToolsButton(count: moreTools.count) { showTools = true }
     }
 }
 
@@ -93,7 +233,6 @@ private struct LiveDeckConsoleCard: View {
     @EnvironmentObject private var connection: ConnectionMonitor
     @EnvironmentObject private var control: FlipperControl
     @EnvironmentObject private var transfer: TransferChannelStore
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var previewHeight = ConsolePreviewMetrics.minimumHeight
 
     let onScreen: () -> Void
@@ -101,6 +240,7 @@ private struct LiveDeckConsoleCard: View {
     let automationPreview: Bool
     let previewStatus: ConnectionStatus?
     let rendererFixture: ConsoleRendererFixture?
+    let compact: Bool
 
     private var isReady: Bool {
         if let rendererFixture { return rendererFixture == .pixels }
@@ -108,7 +248,11 @@ private struct LiveDeckConsoleCard: View {
     }
 
     private var placeholderTitle: String {
-        rendererFixture == .preparing || ble.state == .connected ? "Preparing RPC" : "Connect Flipper"
+        if rendererFixture == .preparing || ble.state == .connected { return "Preparing RPC" }
+        if let guidance = HomeConnectionGuidance(ble.state) { return guidance.title }
+        if ble.state == .connecting { return "Connecting…" }
+        if ble.state == .scanning { return "Searching…" }
+        return "Connect Flipper"
     }
 
     private var displayName: String {
@@ -141,24 +285,17 @@ private struct LiveDeckConsoleCard: View {
         .system(size: 12, weight: .semibold, design: .rounded)
     }
 
-    private var stackedConsole: Bool { dynamicTypeSize >= .xxLarge }
-    private var consoleLayout: AnyLayout {
-        stackedConsole
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
-            : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
-    }
-
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
+        VStack(alignment: .leading, spacing: compact ? 4 : 7) {
+            if !compact {
                 Label("FLIPPER CONSOLE", systemImage: "rectangle.on.rectangle")
                     .font(.caption.weight(.bold))
-                    .foregroundStyle(tint)
+                    .foregroundStyle(Theme.accent)
                     .tracking(0.8)
-                Spacer()
+                    .accessibilityAddTraits(.isHeader)
             }
 
-            consoleLayout {
+            HStack(alignment: .top, spacing: compact ? 8 : 12) {
                 VStack(alignment: .leading, spacing: 6) {
                     Button(action: onScreen) {
                         ZStack {
@@ -179,7 +316,9 @@ private struct LiveDeckConsoleCard: View {
                                     Text(placeholderTitle)
                                         .font(.caption.weight(.semibold))
                                 }
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.white.opacity(0.86))
+                                .multilineTextAlignment(.center)
+                                .padding(.horizontal, 4)
                                 .frame(maxWidth: .infinity)
                                 .frame(minHeight: 108, maxHeight: .infinity)
                             }
@@ -211,8 +350,7 @@ private struct LiveDeckConsoleCard: View {
 
                     LiveDeckConsoleActionList(onNavigate: onNavigate)
                 }
-                .frame(minWidth: stackedConsole ? 0 : 138,
-                       maxWidth: stackedConsole ? .infinity : 166, alignment: .leading)
+                .frame(minWidth: 134, maxWidth: 166, alignment: .leading)
                 .background {
                     GeometryReader { geometry in
                         Color.clear.preference(key: ConsoleControlsHeightKey.self, value: geometry.size.height)
@@ -257,13 +395,13 @@ private struct LiveDeckConsoleCard: View {
                 metadataDivider
                 Text(bridgeTitle)
                     .font(statusRailFont)
-                    .foregroundStyle(.primary.opacity(0.72))
+                    .foregroundStyle(Theme.secondaryText)
                     .fixedSize(horizontal: true, vertical: false)
                     .layoutPriority(1)
                     .frame(maxWidth: .infinity, alignment: .center)
             }
             .font(statusRailFont)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Color(uiColor: .label).opacity(0.78))
             .lineLimit(1)
             .minimumScaleFactor(0.82)
             .padding(.horizontal, 8)
@@ -279,7 +417,7 @@ private struct LiveDeckConsoleCard: View {
 
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .card(tint: tint, padding: 12)
+        .card(tint: tint, padding: compact ? 7 : 10)
     }
 
     private func updatePreviewHeight(_ measured: CGFloat) {
@@ -395,58 +533,30 @@ private struct LiveDeckConsoleActionList: View {
     }
 }
 
-private struct LiveDeckNearbyCard: View {
+/// An arbitrary number of discoveries can arrive without pushing anything
+/// off the dashboard. The system menu identifies same-name devices too.
+private struct NearbyFlipperMenu: View {
     @EnvironmentObject private var ble: FlipperBLE
+    let onRefresh: (() -> Void)?
 
     var body: some View {
-        if ble.state != .ready && !ble.discovered.isEmpty {
-            VStack(alignment: .leading, spacing: 9) {
-                Label("NEARBY FLIPPERS", systemImage: "wave.3.right")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(Theme.accent)
-                    .tracking(0.7)
-
-                ForEach(ble.discovered) { flipper in
-                    Button { ble.connect(flipper.id) } label: {
-                        HStack(spacing: 10) {
-                            Image(systemName: "dot.radiowaves.left.and.right")
-                                .foregroundStyle(Theme.accent)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(flipper.name)
-                                    .font(.subheadline.weight(.semibold))
-                                Text(flipper.id.uuidString.prefix(8))
-                                    .font(.caption2.monospaced())
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            LiveDeckSignal(rssi: flipper.rssi)
-                            Image(systemName: "chevron.right")
-                                .font(.caption.weight(.bold))
-                                .foregroundStyle(.tertiary)
-                        }
-                    }
-                    .buttonStyle(.plain)
+        Menu {
+            ForEach(ble.discovered) { flipper in
+                Button { ble.connect(flipper.id) } label: {
+                    Text(flipper.name)
+                    Text("\(flipper.id.uuidString.prefix(8)) · \(flipper.rssi) dBm")
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .card(tint: Theme.accent, padding: 12)
-        }
-    }
-}
-
-private struct LiveDeckSignal: View {
-    let rssi: Int
-
-    var body: some View {
-        let bars = rssi > -55 ? 3 : rssi > -70 ? 2 : 1
-        return HStack(alignment: .bottom, spacing: 2) {
-            ForEach(0..<3) { index in
-                RoundedRectangle(cornerRadius: 1)
-                    .fill(index < bars ? Theme.accent : Color.gray.opacity(0.28))
-                    .frame(width: 4, height: CGFloat(6 + index * 4))
+            if let onRefresh {
+                Divider()
+                Button("Refresh connection", systemImage: "arrow.clockwise", action: onRefresh)
             }
+        } label: {
+            Label("Nearby (\(ble.discovered.count))", systemImage: "wave.3.right")
+                .labelStyle(.titleAndIcon)
         }
-        .accessibilityLabel("Signal \(rssi) dBm")
+        .accessibilityLabel("Nearby Flippers")
+        .accessibilityValue("\(ble.discovered.count)")
     }
 }
 
@@ -457,70 +567,56 @@ private struct LiveDeckSourcesCard: View {
     let onOpenCenter: () -> Void
     let onNavigate: (HomeTileID) -> Void
     let automationPreview: Bool
+    let layout: DashboardLayout
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(spacing: 0) {
             HStack(spacing: 6) {
                 Label("SOURCES", systemImage: "square.stack.3d.up")
-                    .font(.caption2)
-                    .foregroundStyle(Theme.accent)
-                    .tracking(0.65)
-                Spacer()
-                Button("Open center", action: onOpenCenter)
-                    .font(.caption2)
-                    .foregroundStyle(Theme.accent)
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("updates-open-center")
+                    .font(.caption.weight(.bold))
+                    .tracking(0.5)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+                Button(action: onOpenCenter) {
+                    HStack(spacing: 4) {
+                        Text("Open center")
+                        Image(systemName: "chevron.right").font(.caption2.bold())
+                    }
+                    .font(.caption.weight(.semibold))
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Open updates center")
+                .accessibilityIdentifier("updates-open-center")
             }
+            .foregroundStyle(Theme.accent)
+            .padding(.horizontal, 4)
+            .lineLimit(1)
+            .minimumScaleFactor(0.86)
 
-            VStack(spacing: 2) {
-                Button { onNavigate(.firmware) } label: {
-                    LiveDeckSourceRow(
-                        title: "Firmware",
-                        subtitle: "Device release channel",
-                        status: firmwareStatus,
-                        systemImage: "cpu"
-                    )
-                }
-                .buttonStyle(.borderless)
-                .accessibilityIdentifier("updates-source-firmware")
-
-                Button { onNavigate(.packages) } label: {
-                    LiveDeckSourceRow(
-                        title: "FW Packages",
-                        subtitle: "Catalog on demand",
-                        status: packageStatus,
-                        systemImage: "shippingbox"
-                    )
-                }
-                .buttonStyle(.borderless)
-                .accessibilityIdentifier("updates-source-packages")
-
-                Button { onNavigate(.communityApps) } label: {
-                    LiveDeckSourceRow(
-                        title: "Community Apps",
-                        subtitle: "Audit when needed",
-                        status: communityStatus,
-                        systemImage: "square.grid.2x2"
-                    )
-                }
-                .buttonStyle(.borderless)
-                .accessibilityIdentifier("updates-source-community")
-
-                Button { onNavigate(.esp32) } label: {
-                    LiveDeckSourceRow(
-                        title: "ESP32",
-                        subtitle: "Marauder board firmware",
-                        status: esp32Status,
-                        systemImage: "memorychip"
-                    )
-                }
-                .buttonStyle(.borderless)
-                .accessibilityIdentifier("updates-source-esp32")
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6),
+                                    count: layout.gridSources ? 2 : 1), spacing: 0) {
+                source("Firmware", "Device release channel", "cpu", firmwareStatus, .firmware, "firmware")
+                source("FW Packages", "Firmware add-ons", "shippingbox", packageStatus, .packages, "packages")
+                source("Community Apps", "Community Pack", "square.grid.2x2", communityStatus, .communityApps, "community")
+                source("ESP32", "Board firmware", "memorychip", esp32Status, .esp32, "esp32")
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card(tint: Theme.accent, padding: 11)
+        .padding(.horizontal, 8)
+        .padding(.bottom, 8)
+        .card(tint: Theme.accent, padding: 0)
+    }
+
+    private func source(_ title: String, _ subtitle: String, _ symbol: String,
+                        _ status: LiveDeckSourceStatus, _ destination: HomeTileID, _ id: String) -> some View {
+        Button { onNavigate(destination) } label: {
+            LiveDeckSourceRow(title: title, subtitle: subtitle, status: status,
+                              systemImage: symbol, layout: layout)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(title), \(status.title)")
+        .accessibilityIdentifier("updates-source-\(id)")
     }
 
     private var firmwareStatus: LiveDeckSourceStatus {
@@ -624,16 +720,15 @@ private struct LiveDeckSourcesCard: View {
             return .attention("Retry")
         case .needsBaseline:
             return .attention("Review")
-        case .done:
-            if !updates.plugins.pendingProtectedReview.isEmpty { return .attention("Review") }
-            if updates.plugins.cleanupReviewCount > 0 || updates.plugins.uncheckedCleanupCount > 0 {
+        case .done, .idle:
+            if updates.plugins.validating { return .loading(.init(kind: .checking)) }
+            if !updates.plugins.pendingProtectedReview.isEmpty ||
+                updates.plugins.cleanupReviewCount > 0 || updates.plugins.uncheckedCleanupCount > 0 {
                 return .attention("Review")
             }
-            return updates.plugins.updates.isEmpty ? .ready("Ready") : .ready("Updates")
-        case .idle:
-            if updates.plugins.validating { return .loading(.init(kind: .checking)) }
-            if !updates.plugins.pendingProtectedReview.isEmpty { return .attention("Review") }
             if !updates.plugins.updates.isEmpty { return .ready("Updates") }
+            if updates.plugins.cleanupActionCount > 0 { return .attention("Clean Up") }
+            if case .done = updates.plugins.phase { return .ready("Ready") }
             return .waiting("On demand")
         }
     }
@@ -723,32 +818,43 @@ private struct LiveDeckSourceRow: View {
     let subtitle: String
     let status: LiveDeckSourceStatus
     let systemImage: String
+    let layout: DashboardLayout
 
     var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: systemImage)
-                .font(.body.weight(.semibold))
-                .foregroundStyle(status.tint)
-                .frame(width: 22)
-
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title)
-                    .font(.subheadline.weight(.medium))
-                    .lineLimit(1)
-                Text(subtitle)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.78)
+        HStack(spacing: layout.gridSources ? 6 : 10) {
+            if !layout.narrowSources {
+                Image(systemName: systemImage)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.accent)
+                    .frame(width: layout.gridSources ? 17 : 22)
             }
 
-            Spacer(minLength: 8)
-
-            statusView
+            VStack(alignment: .leading, spacing: 1) {
+                Text(layout.narrowSources && title == "Community Apps" ? "Community" : title)
+                    .font(layout.gridSources ? .caption.weight(.semibold) : .subheadline.weight(.medium))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                if layout.gridSources {
+                    statusView
+                } else if layout.sourceHeight >= 48 && status.activity == nil {
+                    Text(subtitle)
+                        .font(.caption)
+                        .foregroundStyle(Color(uiColor: .secondaryLabel))
+                        .lineLimit(1)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if !layout.gridSources { statusView }
         }
-        .foregroundStyle(.primary)
-        .frame(maxWidth: .infinity, minHeight: 42, alignment: .leading)
-        .padding(.horizontal, 3)
+        .padding(.horizontal, layout.gridSources ? 4 : 6)
+        .frame(maxWidth: .infinity)
+        .frame(height: layout.sourceHeight)
+        .overlay(alignment: .top) {
+            Rectangle().fill(Color(uiColor: .separator)).opacity(0.55)
+                .frame(height: 0.5)
+                .accessibilityHidden(true)
+        }
         .contentShape(Rectangle())
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: status)
     }
@@ -765,11 +871,11 @@ private struct LiveDeckSourceRow: View {
                     .frame(width: 6, height: 6)
                 Text(status.title)
                     .font(.caption.weight(.regular))
-                    .foregroundStyle(status.tint)
+                    .foregroundStyle(status.tint == .secondary ? Theme.secondaryText : status.tint)
                     .lineLimit(1)
                     .minimumScaleFactor(0.72)
             }
-            .fixedSize(horizontal: true, vertical: false)
+            .fixedSize(horizontal: !layout.gridSources, vertical: false)
         }
     }
 }
@@ -818,12 +924,15 @@ private struct LiveDeckSourceActivityView: View {
             }
             .frame(width: 18, height: 18)
 
-            Text(activity.displayTitle)
-                .font(.caption.weight(.medium))
-                .foregroundStyle(Theme.accent)
-                .lineLimit(1)
-                .minimumScaleFactor(0.68)
-                .contentTransition(.numericText())
+            ViewThatFits(in: .horizontal) {
+                Text(activity.displayTitle).fixedSize(horizontal: true, vertical: false)
+                Text(activity.progressText.flatMap { $0.isEmpty ? nil : $0 } ?? activity.label)
+                    .minimumScaleFactor(0.82)
+            }
+            .font(.caption.weight(.medium))
+            .foregroundStyle(Theme.accent)
+            .lineLimit(1)
+            .contentTransition(.numericText())
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(activity.displayTitle)
@@ -833,59 +942,146 @@ private struct LiveDeckSourceActivityView: View {
     }
 }
 
-private struct LiveDeckToolsQuickAccessCard: View {
-    @ObservedObject private var layout = HomeLayoutStore.shared
-
+struct LiveDeckToolsQuickAccessCard: View {
+    let tools: [HomeToolSpec]
+    let layout: DashboardLayout
     let onNavigate: (HomeTileID) -> Void
 
-    private var columnCount: Int {
-        switch layout.toolsQuickAccessTiles.count {
-        case 0: return 1
-        case 1...3: return layout.toolsQuickAccessTiles.count
-        case 4: return 2
-        default: return 3
+    var body: some View {
+        let columns = layout.toolColumns
+        VStack(alignment: .leading, spacing: 6) {
+            if !layout.iconTools {
+                Label("QUICK ACCESS", systemImage: "square.grid.3x2")
+                    .font(.caption.weight(.bold))
+                    .tracking(0.5)
+                    .foregroundStyle(Theme.accent)
+                    .frame(height: 16)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            if tools.isEmpty {
+                Text("Pin tools in Settings → Home dashboard.")
+                    .font(.caption)
+                    .foregroundStyle(Theme.secondaryText)
+            } else {
+                Grid(horizontalSpacing: layout.iconTools ? 2 : 6, verticalSpacing: 6) {
+                    ForEach(Array(stride(from: 0, to: tools.count, by: columns)), id: \.self) { start in
+                        GridRow {
+                            ForEach(tools[start..<min(start + columns, tools.count)]) { tool in
+                                toolButton(tool)
+                            }
+                        }
+                    }
+                }
+            }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card(padding: layout.iconTools ? 6 : 7)
     }
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            HStack(spacing: 7) {
-                Label("QUICK ACCESS", systemImage: "square.grid.3x2")
-                    .font(.caption2)
-                    .foregroundStyle(Theme.accent)
-                    .tracking(0.65)
+    private func toolButton(_ tool: HomeToolSpec) -> some View {
+        Button { onNavigate(tool.id) } label: {
+            VStack(spacing: 3) {
+                Image(systemName: tool.systemImage)
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(tool.tint)
+                if !layout.iconTools {
+                    Text(tool.title)
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(layout.toolHeight >= 60 ? 2 : 1)
+                        .minimumScaleFactor(0.77)
+                }
             }
+            .padding(.horizontal, 2)
+            .frame(maxWidth: .infinity)
+            .frame(height: layout.toolHeight)
+            .background(Color.primary.opacity(0.045),
+                        in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Open \(tool.title)")
+        .accessibilityShowsLargeContentViewer { Label(tool.title, systemImage: tool.systemImage) }
+    }
+}
 
-            if layout.toolsQuickAccessTiles.isEmpty {
-                Text("Choose tools in Settings → Home dashboard.")
-                    .font(.caption2)
+private struct LiveDeckToolsButton: View {
+    let count: Int
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Image(systemName: "folder.fill")
+                Text("TOOLS").tracking(0.7)
+                Spacer()
+                Text("\(count)").monospacedDigit().foregroundStyle(Color(uiColor: .secondaryLabel))
+                Image(systemName: "chevron.up")
+            }
+            .font(.caption.weight(.bold))
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .foregroundStyle(Theme.accent)
+            .padding(.horizontal, 16)
+            .frame(maxWidth: .infinity)
+            .frame(height: 44)
+            .background(.regularMaterial, in: Capsule())
+            .overlay(Capsule().strokeBorder(Theme.accent.opacity(0.25), lineWidth: 1))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Tools")
+        .accessibilityValue("\(count) available, collapsed")
+    }
+}
+
+struct LiveDeckToolsPanel: View {
+    let tools: [HomeToolSpec]
+    let wide: Bool
+    @Binding var isOpen: Bool
+    let onNavigate: (HomeTileID) -> Void
+
+    var body: some View {
+        let columns = wide ? 4 : 2
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Label("MORE TOOLS", systemImage: "folder")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(Theme.accent)
+                Spacer(minLength: 4)
+                Text("\(tools.count) available")
+                    .font(.caption)
                     .foregroundStyle(.secondary)
+                Button { isOpen = false } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.title2)
+                        .foregroundStyle(.secondary)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Close tools")
+            }
+            if tools.isEmpty {
+                Text("All tools are in Quick Access.").font(.subheadline)
             } else {
-                LazyVGrid(
-                    columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: columnCount),
-                    spacing: 8
-                ) {
-                    ForEach(layout.toolsQuickAccessTiles) { tool in
-                        Button { onNavigate(tool.id) } label: {
-                            VStack(alignment: .center, spacing: 8) {
-                                Image(systemName: tool.systemImage)
-                                    .font(.title3.weight(.regular))
-                                    .foregroundStyle(.primary.opacity(0.68))
-                                Text(tool.title)
-                                    .font(.caption2.weight(.regular))
-                                    .foregroundStyle(.primary)
-                                    .multilineTextAlignment(.center)
-                                    .lineLimit(2)
-                                    .minimumScaleFactor(0.72)
-                            }
-                            .frame(maxWidth: .infinity, minHeight: 56, alignment: .center)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 3)
-                            .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                            .overlay {
-                                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
-                            }
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: columns),
+                          spacing: 6) {
+                    ForEach(tools) { tool in
+                        Button {
+                            isOpen = false
+                            onNavigate(tool.id)
+                        } label: {
+                            Label(tool.title, systemImage: tool.systemImage)
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .lineLimit(2)
+                                .minimumScaleFactor(0.85)
+                                .multilineTextAlignment(.leading)
+                                .padding(.horizontal, 8)
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 10))
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Open \(tool.title)")
@@ -893,180 +1089,11 @@ private struct LiveDeckToolsQuickAccessCard: View {
                 }
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card(tint: Theme.accent, padding: 10)
-    }
-}
-
-private struct LiveDeckToolsDrawer: View {
-    @ObservedObject private var layout = HomeLayoutStore.shared
-    @State private var isOpen = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    let onNavigate: (HomeTileID) -> Void
-
-    private var remainingTools: [HomeToolSpec] {
-        HomeToolCatalog.all.filter { !layout.isToolQuickAccess($0.id) }
-    }
-
-    private var toolRows: Int {
-        max(1, (remainingTools.count + 1) / 2)
-    }
-
-    private var gridHeight: CGFloat {
-        guard !remainingTools.isEmpty else { return 0 }
-        let rows = CGFloat(toolRows)
-        return rows * 38 + CGFloat(max(toolRows - 1, 0)) * 8
-    }
-
-    private var visibleGridHeight: CGFloat {
-        // Keep the drawer compact for the normal two-to-four item case. Only
-        // a genuinely long list becomes internally scrollable.
-        min(gridHeight, 220)
-    }
-
-    private var panelHeight: CGFloat {
-        // Handle + two VStack gaps + header/content padding. The content
-        // height is derived from the actual number of rows, so the panel does
-        // not reserve a large empty block or clip its last row.
-        let contentHeight = remainingTools.isEmpty ? 18 : visibleGridHeight
-        return 69 + contentHeight
-    }
-
-    var body: some View {
-        ZStack(alignment: .bottom) {
-            if isOpen {
-                ZStack(alignment: .bottom) {
-                    Color.black.opacity(0.16)
-                        .ignoresSafeArea()
-                        .onTapGesture { close() }
-                        .transition(.opacity)
-
-                    toolsPanel
-                        .frame(height: panelHeight)
-                        .padding(.horizontal, Theme.pagePadding)
-                        .padding(.bottom, 54)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                .allowsHitTesting(true)
-            }
-
-            Button(action: toggle) {
-                HStack(spacing: 7) {
-                    Image(systemName: "folder.fill")
-                        .font(.caption.weight(.bold))
-                    Text("TOOLS")
-                        .font(.caption.weight(.bold))
-                        .tracking(0.8)
-                    Spacer()
-                    Text("\(remainingTools.count)")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                    Image(systemName: isOpen ? "chevron.down" : "chevron.up")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(.secondary)
-                }
-                .foregroundStyle(Theme.accent)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
-                .background(.regularMaterial, in: Capsule())
-                .overlay(Capsule().strokeBorder(Theme.accent.opacity(0.25), lineWidth: 1))
-                .shadow(color: .black.opacity(0.16), radius: 12, y: 5)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Tools")
-            .accessibilityValue(isOpen ? "Expanded" : "Collapsed")
-            .frame(maxWidth: .infinity)
-            .padding(.horizontal, Theme.pagePadding)
-            .padding(.bottom, 8)
-        }
-        .frame(maxWidth: .infinity, alignment: .bottom)
-        .zIndex(10)
-    }
-
-    @ViewBuilder
-    private var toolsPanel: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Capsule()
-                .fill(Color.secondary.opacity(0.35))
-                .frame(width: 38, height: 4)
-                .frame(maxWidth: .infinity)
-
-            HStack(spacing: 7) {
-                Label("MORE TOOLS", systemImage: "folder")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(.secondary)
-                    .tracking(0.8)
-                Spacer()
-                Text("\(remainingTools.count) available")
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.secondary)
-            }
-
-            if remainingTools.isEmpty {
-                Text("All tools are in Quick Access.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            } else {
-                ScrollView {
-                    LazyVGrid(
-                        columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)],
-                        spacing: 8
-                    ) {
-                        ForEach(remainingTools) { tool in
-                            Button {
-                                close()
-                                onNavigate(tool.id)
-                            } label: {
-                                HStack(spacing: 7) {
-                                    Image(systemName: tool.systemImage)
-                                        .font(.caption.weight(.semibold))
-                                        .foregroundStyle(.primary.opacity(0.68))
-                                    Text(tool.title)
-                                        .font(.caption.weight(.semibold))
-                                        .foregroundStyle(.primary)
-                                        .lineLimit(1)
-                                        .minimumScaleFactor(0.72)
-                                    Spacer(minLength: 0)
-                                }
-                                .frame(maxWidth: .infinity, minHeight: 38, alignment: .leading)
-                                .padding(.horizontal, 10)
-                                .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                                .overlay {
-                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                        .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
-                                }
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("Open \(tool.title)")
-                        }
-                    }
-                }
-                .frame(height: visibleGridHeight)
-            }
-        }
-        .padding(.horizontal, 16)
-        .padding(.top, 9)
-        .padding(.bottom, 14)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.1), lineWidth: 1)
-        }
-        .shadow(color: .black.opacity(0.18), radius: 18, y: 8)
-    }
-
-    private func toggle() {
-        withAnimation(reduceMotion ? nil : .snappy(duration: 0.28)) {
-            isOpen.toggle()
-        }
-    }
-
-    private func close() {
-        withAnimation(reduceMotion ? nil : .snappy(duration: 0.24)) {
-            isOpen = false
-        }
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .padding(.horizontal, 12)
+        .padding(.bottom, 12)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .accessibilityAction(.escape) { isOpen = false }
     }
 }
 

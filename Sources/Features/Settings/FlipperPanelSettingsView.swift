@@ -30,8 +30,17 @@ import UIKit
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 if let message = model.message {
-                    Text(message).font(.caption).foregroundStyle(model.needsReload ? .orange : .secondary)
-                        .accessibilityIdentifier("panel-editor-message")
+                    HStack(alignment: .firstTextBaseline) {
+                        if model.needsReload {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .accessibilityHidden(true)
+                        }
+                        Text(message)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("panel-editor-message")
+                    }
+                    .font(.caption)
+                    .foregroundStyle(model.needsReload ? Theme.warning : Color.secondary)
                 }
                 if model.busy { ProgressView("Working…") }
             }
@@ -54,16 +63,36 @@ import UIKit
 
             Section {
                 ForEach(Array(model.layout.pages.enumerated()), id: \.element) { index, page in
-                    HStack {
-                        Label(page.title, systemImage: page.symbol)
-                        Spacer()
-                        Button { model.layout.move(page, to: index - 1) } label: { Image(systemName: "chevron.up").frame(width: 44, height: 44) }
-                            .disabled(index == 0).accessibilityLabel("Move \(page.title) up")
-                        Button { model.layout.move(page, to: index + 1) } label: { Image(systemName: "chevron.down").frame(width: 44, height: 44) }
-                            .disabled(index + 1 == model.layout.pages.count).accessibilityLabel("Move \(page.title) down")
-                        Button { model.layout.remove(page) } label: { Image(systemName: "minus.circle").frame(width: 44, height: 44) }
-                            .disabled(model.layout.pages.count == 1).accessibilityLabel("Hide \(page.title)")
-                    }.buttonStyle(.borderless)
+                    AdaptivePair(spacing: 6) {
+                        HStack(spacing: 8) {
+                            Image(systemName: page.symbol)
+                                .foregroundStyle(Theme.accent)
+                                .accessibilityHidden(true)
+                            Text(page.title)
+                                .foregroundStyle(Color.primary)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("panel-page-title-\(page.rawValue)")
+                        }
+                    } trailing: {
+                        HStack(spacing: 8) {
+                            Button { model.layout.move(page, to: index - 1) } label: {
+                                Image(systemName: "chevron.up").frame(width: 44, height: 44).contentShape(Rectangle())
+                            }
+                            .disabled(index == 0)
+                            .accessibilityLabel("Move \(page.title) up")
+                            Button { model.layout.move(page, to: index + 1) } label: {
+                                Image(systemName: "chevron.down").frame(width: 44, height: 44).contentShape(Rectangle())
+                            }
+                            .disabled(index + 1 == model.layout.pages.count)
+                            .accessibilityLabel("Move \(page.title) down")
+                            Button { model.layout.remove(page) } label: {
+                                Image(systemName: "minus.circle").frame(width: 44, height: 44).contentShape(Rectangle())
+                            }
+                            .disabled(model.layout.pages.count == 1)
+                            .accessibilityLabel("Hide \(page.title)")
+                        }
+                        .buttonStyle(.borderless)
+                    }
                 }
             } header: { Text("Visible pages") }
               footer: { Text("Keep at least one page enabled. Short Left/Right and auto-switching use this order.") }

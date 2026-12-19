@@ -218,7 +218,7 @@ final class CommunityRouteCleanupUITests: XCTestCase {
         app.launchArguments = [
             "-onboardingDone", "YES",
             "-appearanceMode", appearance,
-            "-community-route-cleanup-qa",
+            "-community-route-cleanup-qa", "custom-history",
         ]
         app.launch()
 
@@ -257,11 +257,8 @@ final class CommunityRouteCleanupUITests: XCTestCase {
             )
         )
         XCTAssertTrue(app.staticTexts["community-cleanup-kept"].exists)
-        XCTAssertTrue(
-            app.staticTexts["community-cleanup-kept-paths"].label.contains(
-                "/ext/apps/GPIO/custom_sensor.fap"
-            )
-        )
+        XCTAssertTrue(app.staticTexts["/ext/apps/GPIO/custom_sensor.fap"].exists)
+        XCTAssertTrue(app.staticTexts["The old copy is not a recognized pack build; it was preserved."].exists)
     }
 }
 

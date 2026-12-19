@@ -2,6 +2,7 @@ import SwiftUI
 
 @MainActor
 struct ESP32FirmwareView: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @EnvironmentObject var ble: FlipperBLE
     @EnvironmentObject var transfer: TransferChannelStore
     @ObservedObject private var up: ESP32Updater
@@ -37,7 +38,9 @@ struct ESP32FirmwareView: View {
             // The folder tab is fixed above the app tab bar, just like
             // Home → Sources. Keep only its collapsed footprint in the page
             // content so the overview remains one screen tall.
-            Color.clear.frame(height: 58)
+            if hasStagedPackages {
+                Color.clear.frame(height: BottomFolderMetrics.reservedHeight(for: dynamicTypeSize))
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay(alignment: .bottom) {

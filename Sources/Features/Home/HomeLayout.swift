@@ -111,7 +111,7 @@ enum HomeToolCatalog {
         .init(id: .spectrum, title: "Spectrum", systemImage: "waveform.path.ecg", tint: Theme.accent),
         .init(id: .relay, title: "Relay", systemImage: "switch.2", tint: Theme.success),
         .init(id: .tumonet, title: "TumoNet", systemImage: "network", tint: Theme.indigo),
-        .init(id: .remotes, title: "Remotes", systemImage: "switch.2", tint: Theme.cyan),
+        .init(id: .remotes, title: "Remotes", systemImage: "dot.radiowaves.right", tint: Theme.cyan),
         .init(id: .media, title: "Media Remote", systemImage: "play.rectangle", tint: Theme.mint)
     ]
 

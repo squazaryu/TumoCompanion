@@ -14,6 +14,11 @@ final class FlipperPanelUITests: XCTestCase {
             shot("Panel editor \(appearance)")
             let add = app.buttons["Add Time"]
             reveal(add, app)
+            let storageLabel = app.staticTexts["panel-page-title-2"]
+            XCTAssertTrue(storageLabel.exists)
+            XCTAssertEqual(storageLabel.label, "SD card")
+            XCTAssertGreaterThan(storageLabel.frame.width, 32)
+            shot("Panel page names \(appearance)")
             add.tap()
             let save = app.buttons["panel-save-layout"]
             reveal(save, app)

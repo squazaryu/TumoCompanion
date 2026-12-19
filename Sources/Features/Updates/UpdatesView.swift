@@ -10,6 +10,7 @@ struct CollapsibleCard<Content: View>: View {
     var contentSpacing: CGFloat
     var cardPadding: CGFloat
     @State private var expanded: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ViewBuilder var content: Content
 
     init(title: String, systemImage: String? = nil, accessory: AnyView? = nil,
@@ -26,26 +27,50 @@ struct CollapsibleCard<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: contentSpacing) {
-            Button { withAnimation(.snappy) { expanded.toggle() } } label: {
+            Button { withAnimation(reduceMotion ? nil : .snappy) { expanded.toggle() } } label: {
                 HStack(spacing: 6) {
-                    if let systemImage {
-                        Image(systemName: systemImage).font(.caption).foregroundStyle(Theme.accent)
-                    }
-                    Text(title.uppercased())
-                        .font(.caption).fontWeight(.semibold)
-                        .foregroundStyle(.secondary).tracking(0.5)
-                    Spacer()
-                    if let accessory { accessory }
+                    CardHeading(title: title, systemImage: systemImage, accessory: accessory)
                     Image(systemName: expanded ? "chevron.down" : "chevron.right")
-                        .font(.caption2).fontWeight(.semibold).foregroundStyle(.secondary)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Theme.secondaryText)
+                        .accessibilityHidden(true)
                 }
+                .frame(maxWidth: .infinity, minHeight: 44)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityValue(expanded ? "Expanded" : "Collapsed")
+            .padding(.vertical, -min(8, cardPadding / 2))
             if expanded { content }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card(padding: cardPadding)
+    }
+}
+
+/// A historical path isn't necessarily a file that can be removed. Use the
+/// same assessment as the details screen instead of the raw candidate count.
+struct CommunityRouteSummary {
+    let text: String?
+    let symbol: String
+
+    init(_ assessments: [PluginRouteCleanupAssessment?]) {
+        var removable = 0, review = 0, move = 0, recovery = 0, unchecked = 0
+        for assessment in assessments {
+            switch assessment {
+            case .removable: removable += 1
+            case .review: review += 1
+            case .needsMigration: move += 1
+            case .recovery: recovery += 1
+            case .missing: break
+            case nil: unchecked += 1
+            }
+        }
+        let parts = [(removable, "to clean"), (review, "to review"), (move, "to move"),
+                     (recovery, "to recover"), (unchecked, "unchecked")]
+            .compactMap { count, title in count > 0 ? "\(count) \(title)" : nil }
+        text = parts.isEmpty ? nil : parts.joined(separator: " · ")
+        symbol = removable > 0 && parts.count == 1 ? "trash" : "doc.text.magnifyingglass"
     }
 }
 
@@ -146,7 +171,7 @@ struct UpdatesView: View {
         if updater.phase == .needsBaseline { return true }
         if updater.protectedAuditFailure != nil { return true }
         if updater.pendingProtectedReview.count > 0 { return true }
-        if updater.pendingCleanupCount > 0 { return true }
+        if communityRouteSummary.text != nil { return true }
         if let vr = updater.verifyResult, !vr.ok { return true }
         if let warning = packages.firmwareRoute.warning, warning != .identityUnavailable { return true }
         if case .failed = packages.phase { return true }
@@ -202,13 +227,15 @@ struct UpdatesView: View {
     }
 
     private var headerView: some View {
-        HStack(spacing: 8) {
-            if headerVerdict.showSpinner { ProgressView().scaleEffect(0.8) }
-            Text(headerVerdict.text)
-                .font(.subheadline).fontWeight(.medium)
-                .foregroundStyle(headerVerdict.color)
-                .lineLimit(1)
-            Spacer()
+        AdaptivePair {
+            HStack(spacing: 8) {
+                if headerVerdict.showSpinner { ProgressView().controlSize(.small) }
+                Text(headerVerdict.text)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(headerVerdict.color)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        } trailing: {
             StatusPill(
                 text: transfer.activeChannel.label,
                 color: transfer.activeChannel == .usb ? Theme.info : .secondary,
@@ -269,7 +296,7 @@ struct UpdatesView: View {
             VStack(spacing: 14) {
                 NavigationLink { FirmwareLibraryView(library: firmware) } label: {
                     SourceRow(icon: "memorychip.fill", tint: Theme.accent, title: "Firmware",
-                              subtitle: "Main and Dev releases",
+                              subtitle: "Stable and Dev releases",
                               badge: firmwareLibraryBadge, busy: firmware.busy)
                 }
                 .accessibilityIdentifier("updates-center-source-firmware")
@@ -283,9 +310,7 @@ struct UpdatesView: View {
                 Divider()
                 NavigationLink { PluginUpdatesDetailView(updater: updater) } label: {
                     SourceRow(icon: "puzzlepiece.extension.fill", tint: Theme.indigo, title: "Community apps",
-                              subtitle: updater.pendingCleanupCount > 0
-                                ? "\(updater.pendingCleanupCount) old routes to clean"
-                                : "all-the-plugins",
+                              subtitle: communityRouteSummary.text ?? "Community Pack",
                               badge: pluginBadge, busy: pluginChecking)
                 }
                 .accessibilityIdentifier("updates-center-source-community")
@@ -297,7 +322,12 @@ struct UpdatesView: View {
                 }
                 .accessibilityIdentifier("updates-center-source-esp32")
             }
+            .buttonStyle(.plain)
         }
+    }
+
+    private var communityRouteSummary: CommunityRouteSummary {
+        CommunityRouteSummary(updater.pendingRouteCleanup.map { updater.cleanupAssessment(for: $0) })
     }
 
     // MARK: - Needs attention (conditional — only when something blocks normal flow)
@@ -333,11 +363,11 @@ struct UpdatesView: View {
                                          text: "\(n) protected app\(n == 1 ? "" : "s") to review", tint: Theme.accent)
                         }
                     }
-                    if updater.pendingCleanupCount > 0 {
+                    if let routeText = communityRouteSummary.text {
                         NavigationLink { PluginUpdatesDetailView(updater: updater) } label: {
                             AttentionRow(
-                                systemImage: "trash",
-                                text: "\(updater.pendingCleanupCount) old Community app routes to clean",
+                                systemImage: communityRouteSummary.symbol,
+                                text: "Community apps: \(routeText)",
                                 tint: Theme.accent
                             )
                         }
@@ -401,6 +431,7 @@ struct UpdatesView: View {
                        subtitle: "Past installs & updates")
             }
         }
+        .buttonStyle(.plain)
     }
 
     private var protectedAppsSubtitle: String {

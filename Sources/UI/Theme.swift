@@ -1,21 +1,19 @@
 import SwiftUI
 import UIKit
 
-/// Lightweight design-system seed for a modern, premium look: card containers,
-/// status pills, and section headers built on native materials. Shared across the
-/// app so the redesign stays consistent (Relay first, then dashboard / other tabs).
+/// Shared surfaces and semantic colors for the companion and its catalogs.
 enum Theme {
     /// System orange is intentionally bright for dark surfaces, but its 2.2:1
     /// contrast against white makes small labels look washed out in light mode.
     /// Keep the familiar orange at night and use a deeper companion orange on
     /// light surfaces so icons, links, and compact status text remain legible.
     static let accent = adaptiveColor(
-        light: UIColor(red: 0.76, green: 0.31, blue: 0.00, alpha: 1),
+        light: UIColor(red: 0.68, green: 0.26, blue: 0.00, alpha: 1),
         dark: .systemOrange
     )
     static let warning = accent
     static let success = adaptiveColor(
-        light: UIColor(red: 0.10, green: 0.53, blue: 0.21, alpha: 1),
+        light: UIColor(red: 0.06, green: 0.45, blue: 0.18, alpha: 1),
         dark: .systemGreen
     )
     static let danger = adaptiveColor(
@@ -55,6 +53,10 @@ enum Theme {
         dark: .systemPink
     )
     static let cardRadius: CGFloat = 18
+    static let secondaryText = adaptiveColor(
+        light: UIColor(white: 0.345, alpha: 1),
+        dark: UIColor(white: 0.74, alpha: 1)
+    )
     static let cardSpacing: CGFloat = 14
     static let pagePadding: CGFloat = 16
     static let sectionSpacing: CGFloat = 10
@@ -66,27 +68,84 @@ enum Theme {
     }
 }
 
-/// A premium card surface: material fill, hairline stroke, soft shadow.
+/// An opaque grouped surface keeps text predictable over bright and dark
+/// backgrounds. Shadow only the shape, never the labels or control glyphs.
 struct CardBackground: ViewModifier {
     var tint: Color? = nil
     var padding: CGFloat = 16
+    @Environment(\.colorSchemeContrast) private var contrast
 
     func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
         content
             .padding(padding)
-            .background(.thinMaterial, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
-                    .strokeBorder((tint ?? Color.primary).opacity(0.08), lineWidth: 1)
+            .background {
+                shape.fill(Color(uiColor: .secondarySystemGroupedBackground))
+                    .shadow(color: .black.opacity(0.035), radius: 5, y: 2)
+            }
+            .overlay {
+                shape.strokeBorder((tint ?? Color.primary).opacity(contrast == .increased ? 0.4 : 0.085), lineWidth: 1)
                     .allowsHitTesting(false)
-            )
-            .shadow(color: .black.opacity(0.055), radius: 12, y: 5)
+            }
     }
 }
 
 extension View {
     func card(tint: Color? = nil, padding: CGFloat = 16) -> some View {
         modifier(CardBackground(tint: tint, padding: padding))
+    }
+}
+
+/// Keep related values on the same line only when both fit at their natural
+/// width. A long value or larger text flows below its label without truncation.
+struct AdaptivePair<Leading: View, Trailing: View>: View {
+    var spacing: CGFloat = 8
+    @ViewBuilder var leading: Leading
+    @ViewBuilder var trailing: Trailing
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: spacing) {
+                leading.fixedSize(horizontal: true, vertical: true)
+                Spacer(minLength: 0)
+                trailing.fixedSize(horizontal: true, vertical: true)
+            }
+            VStack(alignment: .leading, spacing: spacing) {
+                leading
+                trailing
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+/// Shared visual hierarchy for both static and disclosure headings. The
+/// accessory may be a live control, so keep it independent of the title.
+struct CardHeading: View {
+    let title: String
+    let systemImage: String?
+    let accessory: AnyView?
+
+    var body: some View {
+        AdaptivePair(spacing: 6) {
+            HStack(spacing: 7) {
+                if let systemImage {
+                    Image(systemName: systemImage)
+                        .foregroundStyle(Theme.accent)
+                        .accessibilityHidden(true)
+                }
+                Text(title.uppercased())
+                    .tracking(0.45)
+                    .foregroundStyle(Theme.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            .font(.caption.weight(.bold))
+        } trailing: {
+            if let accessory { accessory }
+        }
+        .multilineTextAlignment(.leading)
     }
 }
 
@@ -99,15 +158,7 @@ struct SectionCard<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 6) {
-                if let systemImage { Image(systemName: systemImage).font(.caption).foregroundStyle(Theme.accent) }
-                Text(title.uppercased())
-                    .font(.caption).fontWeight(.semibold)
-                    .foregroundStyle(.secondary)
-                    .tracking(0.5)
-                Spacer()
-                if let accessory { accessory }
-            }
+            CardHeading(title: title, systemImage: systemImage, accessory: accessory)
             content
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -125,19 +176,23 @@ struct StatusPill: View {
     var body: some View {
         HStack(spacing: 5) {
             if let systemImage {
-                Image(systemName: systemImage).font(.caption2)
+                Image(systemName: systemImage).font(.caption2).accessibilityHidden(true)
             } else {
                 Circle().fill(color).frame(width: 7, height: 7)
             }
-            Text(text).font(.caption).fontWeight(.medium)
+            Text(text)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Theme.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .foregroundStyle(color)
         .padding(.horizontal, 10).padding(.vertical, 5)
-        .background(color.opacity(colorScheme == .light ? 0.18 : 0.14), in: Capsule())
+        .background(color.opacity(colorScheme == .light ? 0.09 : 0.12), in: RoundedRectangle(cornerRadius: 14))
         .overlay {
-            Capsule()
+            RoundedRectangle(cornerRadius: 14)
                 .strokeBorder(color.opacity(colorScheme == .light ? 0.18 : 0.10), lineWidth: 1)
         }
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -153,14 +208,17 @@ struct PillButton: View {
     var body: some View {
         Button(role: role, action: action) {
             HStack(spacing: 6) {
-                if let systemImage { Image(systemName: systemImage) }
-                Text(title).fontWeight(.semibold)
+                if let systemImage { Image(systemName: systemImage).accessibilityHidden(true) }
+                Text(title).fontWeight(.semibold).foregroundStyle(Color.primary)
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 11)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
         .background(
-            tint.opacity(colorScheme == .light ? 0.20 : 0.16),
+            tint.opacity(colorScheme == .light ? 0.10 : 0.13),
             in: RoundedRectangle(cornerRadius: 12, style: .continuous)
         )
         .overlay {
@@ -190,59 +248,66 @@ struct InlineActionConfirmationRow: View {
     let onConfirm: () -> Void
 
     var body: some View {
-        HStack(spacing: 7) {
-            Image(systemName: systemImage)
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(iconColor)
-
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title)
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(Color.primary.opacity(0.78))
-                if let detail {
-                    Text(detail)
-                        .font(.caption2)
-                        .foregroundStyle(Color.primary.opacity(0.58))
-                }
-            }
-            .lineLimit(2)
-            .minimumScaleFactor(0.82)
-
-            Spacer(minLength: 2)
-
-            Button("Cancel", action: onCancel)
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(Color.primary.opacity(0.72))
-                .buttonStyle(.plain)
-                .accessibilityLabel(cancelAccessibilityLabel)
-
-            Button(role: confirmRole, action: onConfirm) {
-                Group {
-                    if let confirmSystemImage {
-                        Label(confirmTitle, systemImage: confirmSystemImage)
-                    } else {
-                        Text(confirmTitle)
+        AdaptivePair(spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 7) {
+                Image(systemName: systemImage)
+                    .foregroundStyle(iconColor)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title).fontWeight(.semibold)
+                    if let detail, !detail.isEmpty {
+                        Text(detail).foregroundStyle(Theme.secondaryText)
                     }
                 }
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 9)
-                .padding(.vertical, 6)
-                .background(tint, in: Capsule())
+                .fixedSize(horizontal: false, vertical: true)
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(confirmAccessibilityLabel)
+            .font(.caption)
+            .accessibilityElement(children: .combine)
+        } trailing: {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) { actions }.fixedSize(horizontal: true, vertical: false)
+                VStack(alignment: .leading, spacing: 6) { actions }
+            }
+            .frame(maxWidth: .infinity, alignment: .trailing)
         }
-        .padding(.leading, 7)
-        .padding(.trailing, 5)
-        .padding(.vertical, 5)
-        .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .padding(10)
+        .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(tint.opacity(0.24), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(tint.opacity(0.25), lineWidth: 1)
+                .allowsHitTesting(false)
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(accessibilityIdentifier)
+    }
+
+    @ViewBuilder private var actions: some View {
+        Button(action: onCancel) {
+            Text("Cancel")
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(.primary)
+                .padding(.horizontal, 8)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(cancelAccessibilityLabel)
+
+        Button(role: confirmRole, action: onConfirm) {
+            HStack(spacing: 5) {
+                if let confirmSystemImage { Image(systemName: confirmSystemImage) }
+                Text(confirmTitle)
+            }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.primary)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .frame(minWidth: 44, minHeight: 44)
+            .background(tint.opacity(0.15), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(confirmAccessibilityLabel)
     }
 }
 
@@ -279,6 +344,15 @@ struct CardScroll<Content: View>: View {
     }
 }
 
+enum BottomFolderMetrics {
+    /// Scroll clearance for the collapsed control. The panel itself uses the
+    /// actual measured button, including any wrapped title or summary.
+    static func reservedHeight(for size: DynamicTypeSize) -> CGFloat {
+        if size.isAccessibilitySize { return 114 }
+        return size >= .xxLarge ? 76 : 60
+    }
+}
+
 /// A bottom folder tab used for secondary controls on a detail screen.
 ///
 /// The tab remains anchored above the app's tab bar while the panel slides up
@@ -296,6 +370,7 @@ struct BottomFolderDrawer<Panel: View>: View {
     private let maxPanelHeight: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var measuredPanelHeight: CGFloat = 0
+    @State private var tabHeight: CGFloat = 44
 
     init(
         isExpanded: Binding<Bool>,
@@ -341,7 +416,7 @@ struct BottomFolderDrawer<Panel: View>: View {
                     }
                     .shadow(color: .black.opacity(0.18), radius: 18, y: 8)
                     .padding(.horizontal, Theme.pagePadding)
-                    .padding(.bottom, 54)
+                    .padding(.bottom, tabHeight + 16)
                     .accessibilityIdentifier("\(accessibilityIdentifier)-panel")
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                     .zIndex(1)
@@ -351,34 +426,29 @@ struct BottomFolderDrawer<Panel: View>: View {
                     HStack(spacing: 7) {
                         Image(systemName: systemImage)
                             .font(.caption2.weight(.bold))
-                        Text(title)
-                            .font(.caption2.weight(.bold))
-                            .tracking(0.8)
-                        Spacer(minLength: 8)
-                        if let summary, !summary.isEmpty {
-                            Text(summary)
-                                .font(.caption2.weight(.medium))
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.75)
-                        }
+                        tabLabel
                         Image(systemName: isExpanded ? "chevron.down" : "chevron.up")
                             .font(.caption.weight(.bold))
                             .foregroundStyle(.secondary)
                     }
                     .foregroundStyle(Theme.accent)
                     .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                    .background(.regularMaterial, in: Capsule())
+                    .padding(.vertical, 7)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(Rectangle())
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
                     .overlay {
-                        Capsule().strokeBorder(Theme.accent.opacity(0.25), lineWidth: 1)
+                        RoundedRectangle(cornerRadius: 22, style: .continuous)
+                            .strokeBorder(Theme.accent.opacity(0.25), lineWidth: 1)
                     }
                     .shadow(color: .black.opacity(0.16), radius: 12, y: 5)
                 }
                 .buttonStyle(.plain)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tabHeight = ceil($0) }
                 .accessibilityIdentifier(accessibilityIdentifier)
                 .accessibilityLabel(title)
                 .accessibilityValue(isExpanded ? "Expanded" : "Collapsed")
+                .accessibilityHint(summary ?? "")
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, Theme.pagePadding)
                 .padding(.bottom, 8)
@@ -395,6 +465,22 @@ struct BottomFolderDrawer<Panel: View>: View {
         .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: isExpanded)
         .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: measuredPanelHeight)
         .zIndex(10)
+    }
+
+    private var tabLabel: some View {
+        AdaptivePair(spacing: 3) {
+            Text(title)
+                .font(.caption.weight(.bold))
+                .tracking(0.45)
+        } trailing: {
+            if let summary, !summary.isEmpty {
+                Text(summary)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(Color(uiColor: .secondaryLabel))
+            }
+        }
+        .multilineTextAlignment(.leading)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
     private var drawerPanelContent: some View {
@@ -426,7 +512,7 @@ struct BottomFolderDrawer<Panel: View>: View {
         let target = measuredPanelHeight > 0
             ? measuredPanelHeight
             : (panelHeight ?? maxPanelHeight)
-        let viewportLimit = max(96, availableHeight - 76)
+        let viewportLimit = max(0, availableHeight - tabHeight - 26)
         return min(max(target, 96), min(maxPanelHeight, viewportLimit))
     }
 

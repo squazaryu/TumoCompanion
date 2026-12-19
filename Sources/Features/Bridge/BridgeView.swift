@@ -1,6 +1,30 @@
 import SwiftUI
 import Combine
 
+/// Presentation only. Never normalize the stored ID or gate commands on this hint.
+enum RelayPresentation {
+    enum DeviceIDFormat { case empty, invalid, valid }
+
+    static let deviceIDHelp = "Use 20 characters: digits 0–9 and lowercase letters a–v."
+
+    static func deviceIDFormat(_ value: String) -> DeviceIDFormat {
+        let id = value.trimmingCharacters(in: .whitespaces)
+        guard !id.isEmpty else { return .empty }
+        let allowed = CharacterSet(charactersIn: "0123456789abcdefghijklmnopqrstuv")
+        return id.utf8.count == 20 && id.unicodeScalars.allSatisfy(allowed.contains) ? .valid : .invalid
+    }
+
+    static func isDeviceIDRejection(_ text: String) -> Bool {
+        text.localizedCaseInsensitiveContains("HTTP 400") &&
+        text.localizedCaseInsensitiveContains("invalid CommandRequest.DeviceId")
+    }
+
+    static func activityMessage(_ text: String, succeeded: Bool) -> String {
+        guard !succeeded, isDeviceIDRejection(text) else { return text }
+        return "Sber rejected the relay device ID (HTTP 400). \(deviceIDHelp)"
+    }
+}
+
 @MainActor
 final class BridgeViewModel: ObservableObject {
     @Published var customAppID = "sber_relay"
@@ -21,46 +45,30 @@ struct BridgeView: View {
 
     var body: some View {
         // Stack-agnostic: pushed inside Home's NavigationStack (Relay is no longer a tab).
-        Group {
-            CardScroll {
-                controlCard
-                if !ble.supportsAppBridge && ble.state == .ready { appBridgeWarning }
+        CardScroll {
+            RelayControlCard(lastCommand: relay.relayState, bridgeEnabled: relay.enabled, route: relay.path.label) {
+                relay.test(action: $0)
             }
-            .navigationTitle("Relay")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    NavigationLink { RelaySettingsView() } label: { Image(systemName: "gearshape") }
+            // Supplementary diagnostic lines may precede the latest command in the activity list.
+            if let last = relay.log.first(where: { !$0.text.hasPrefix("· ") }),
+               !last.ok, RelayPresentation.isDeviceIDRejection(last.text) {
+                Label("Last attempt: Sber rejected the device ID (HTTP 400). Check Relay Settings → Sber account.",
+                      systemImage: "exclamationmark.triangle.fill")
+                    .font(.footnote)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .card(tint: Theme.danger)
+            }
+            if !ble.supportsAppBridge && ble.state == .ready { appBridgeWarning }
+        }
+        .navigationTitle("Relay")
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink { RelaySettingsView() } label: {
+                    Label("Relay Settings", systemImage: "gearshape")
                 }
+                .accessibilityIdentifier("relay-settings")
             }
-        }
-    }
-
-    private var controlCard: some View {
-        SectionCard(title: "Relay", systemImage: "switch.2",
-                    accessory: AnyView(statePill)) {
-            HStack(spacing: 10) {
-                PillButton(title: "On", systemImage: "power", tint: Theme.success) { relay.test(action: "on") }
-                PillButton(title: "Off", systemImage: "poweroff", tint: .secondary) { relay.test(action: "off") }
-                PillButton(title: "Toggle", systemImage: "arrow.triangle.2.circlepath") { relay.test(action: "toggle") }
-            }
-            HStack(spacing: 8) {
-                StatusPill(text: relay.enabled ? "Bridge on" : "Bridge off",
-                           color: relay.enabled ? Theme.success : .secondary)
-                Text(relay.path.label).font(.caption2).foregroundStyle(.secondary)
-                Spacer()
-            }
-            Text("State reflects your last command and is kept across launches — the Sber relay doesn’t report a reliable live state to HA.")
-                .font(.caption2).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    @ViewBuilder private var statePill: some View {
-        if let s = relay.relayState {
-            StatusPill(text: s ? "On" : "Off", color: s ? Theme.success : .secondary,
-                       systemImage: s ? "lightbulb.fill" : "lightbulb")
-        } else {
-            StatusPill(text: "Unknown", color: .secondary)
         }
     }
 
@@ -68,10 +76,100 @@ struct BridgeView: View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.accent)
             Text("App Bridge service not detected. Enable Settings → Bluetooth → App Bridge on the Flipper.")
-                .font(.caption).fixedSize(horizontal: false, vertical: true)
+                .font(.footnote).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card(tint: Theme.accent)
+    }
+}
+
+struct RelayControlCard: View {
+    let lastCommand: Bool?
+    let bridgeEnabled: Bool
+    let route: String
+    let onAction: (String) -> Void
+
+    var body: some View {
+        SectionCard(title: "Estimated state", systemImage: "switch.2", accessory: AnyView(statePill)) {
+            Text("Based on commands sent from this iPhone, not a live reading from the relay.")
+                .settingsDescription()
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    onButton
+                    offButton
+                    toggleButton.fixedSize(horizontal: true, vertical: false)
+                }
+                .font(.subheadline)
+                VStack(spacing: 10) { actions }
+            }
+            Divider()
+            AdaptivePair(spacing: 8) {
+                StatusPill(text: bridgeEnabled ? "Bridge on" : "Bridge off",
+                           color: bridgeEnabled ? Theme.success : .secondary)
+            } trailing: {
+                Text(route)
+                    .settingsDescription()
+                    .accessibilityLabel("Route: \(route)")
+            }
+        }
+    }
+
+    @ViewBuilder private var actions: some View {
+        onButton
+        offButton
+        toggleButton
+    }
+
+    private var onButton: some View {
+        PillButton(title: "On", systemImage: "power", tint: Theme.success) { onAction("on") }
+            .accessibilityLabel("Turn relay on")
+            .accessibilityIdentifier("relay-on")
+    }
+
+    private var offButton: some View {
+        PillButton(title: "Off", systemImage: "poweroff", tint: .primary) { onAction("off") }
+            .accessibilityLabel("Turn relay off")
+            .accessibilityIdentifier("relay-off")
+    }
+
+    private var toggleButton: some View {
+        PillButton(title: "Toggle", systemImage: "arrow.triangle.2.circlepath") { onAction("toggle") }
+            .accessibilityLabel("Toggle relay")
+            .accessibilityIdentifier("relay-toggle")
+    }
+
+    @ViewBuilder private var statePill: some View {
+        if let lastCommand {
+            StatusPill(text: lastCommand ? "On" : "Off", color: .secondary,
+                       systemImage: lastCommand ? "lightbulb.fill" : "lightbulb")
+                .accessibilityLabel(lastCommand ? "Estimated state: on" : "Estimated state: off")
+        } else {
+            StatusPill(text: "Unknown", color: .secondary, systemImage: "questionmark.circle")
+                .accessibilityLabel("Relay state unknown")
+        }
+    }
+}
+
+struct RelayDeviceIDHint: View {
+    let value: String
+
+    var body: some View {
+        Group {
+            switch RelayPresentation.deviceIDFormat(value) {
+            case .empty:
+                Text("Enter the relay’s device ID, not your Sber account ID. \(RelayPresentation.deviceIDHelp)")
+                    .foregroundStyle(.secondary)
+            case .invalid:
+                Label("Check the device ID. \(RelayPresentation.deviceIDHelp)",
+                      systemImage: "exclamationmark.triangle")
+            case .valid:
+                Label("Format matches. This check does not verify the device.", systemImage: "checkmark.circle")
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .font(.footnote)
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityIdentifier("relay-device-id-hint")
     }
 }
 
@@ -109,18 +207,32 @@ struct RelaySettingsView: View {
                         StatusPill(text: relay.enabled ? "Active" : "Off",
                                    color: relay.enabled ? Theme.success : .secondary)
                     )) {
-            Toggle("Listen for Flipper events", isOn: $relay.enabled).tint(Theme.accent)
+            Toggle("Listen for Flipper events", isOn: $relay.enabled)
+                .frame(minHeight: 44)
+                .tint(Theme.accent)
             Divider().opacity(0.4)
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Route").font(.caption).foregroundStyle(.secondary)
+            Menu {
                 Picker("Route", selection: $relay.path) {
                     ForEach(RelayPath.allCases) { Text($0.label).tag($0) }
                 }
-                .pickerStyle(.segmented)
+                .pickerStyle(.inline)
+            } label: {
+                AdaptivePair(spacing: 8) {
+                    Text("Route").foregroundStyle(.primary)
+                } trailing: {
+                    HStack(spacing: 6) {
+                        Text(relay.path.label).fixedSize(horizontal: false, vertical: true)
+                        Image(systemName: "chevron.up.chevron.down").font(.caption)
+                    }
+                }
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
             }
+            .accessibilityLabel("Route")
+            .accessibilityValue(relay.path.label)
             Text("When on, this phone runs App Bridge actions from your Flipper. Auto tries the local Home Assistant webhook first, then falls back to the Sber cloud.")
-                .font(.caption).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+                .settingsDescription()
         }
     }
 
@@ -130,36 +242,43 @@ struct RelaySettingsView: View {
 
     private var haCard: some View {
         SectionCard(title: "Home Assistant", systemImage: "house.fill") {
-            fieldRow("HA base URL — leave empty to auto-find", text: $relay.haBaseURL, url: true)
+            fieldRow("Home Assistant URL", text: $relay.haBaseURL, url: true, prompt: "Auto-discover")
             if !haBaseIsPinned, let host = haDiscovery.discoveredHost {
                 Label("Auto-discovered \(host)", systemImage: "house.circle.fill")
-                    .font(.caption).foregroundStyle(Theme.success)
+                    .font(.footnote)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Text("POST \(relay.effectiveHABase)/api/webhook/flipper_sber_relay_<cmd>")
-                .font(.caption2).foregroundStyle(.secondary)
+                .font(.system(.footnote, design: .monospaced)).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Text(haBaseIsPinned
-                 ? "Pinned URL. Clear it to auto-find HA over Bonjour (survives DHCP changes)."
-                 : "Empty → auto-finding Home Assistant on your network (Bonjour). Or type host:port to pin it.")
-                .font(.caption2).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            DisclosureGroup("Read HA state (diagnostic)", isExpanded: $showState) {
+                 ? "Clear the URL to find Home Assistant automatically with Bonjour."
+                 : "Leave blank for Bonjour discovery or enter host:port to use a fixed address.")
+                .settingsDescription()
+            DisclosureGroup(isExpanded: $showState) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Optional. With a long-lived token (HA profile → Security) + entity id, “Test read state” shows what HA reports — for comparison only. The on-screen pill follows your last command, since this relay doesn’t report a reliable live state.")
-                        .font(.caption2).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                    Text("Optional. Enter a token from your Home Assistant profile and an entity ID. A test reading does not change the saved command.")
+                        .settingsDescription()
+                    Text("HA long-lived token").font(.footnote.weight(.medium)).accessibilityHidden(true)
                     SecureField("HA long-lived token", text: $relay.haToken)
                         .font(.system(.footnote, design: .monospaced))
                         .padding(.horizontal, 12).padding(.vertical, 10)
+                        .frame(minHeight: 44)
                         .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10))
-                    fieldRow("Entity id (e.g. switch.flipper_sber_relay)", text: $relay.haEntityID, mono: true)
+                    fieldRow("Entity ID", text: $relay.haEntityID, mono: true, prompt: "switch.example")
                     Button { Task { await relay.refreshState() } } label: {
                         Label("Test read state", systemImage: "arrow.clockwise")
-                    }.font(.caption).disabled(relay.haToken.isEmpty || relay.haEntityID.isEmpty)
+                            .frame(minHeight: 44)
+                    }
+                    .disabled(relay.haToken.isEmpty || relay.haEntityID.isEmpty)
                 }
                 .padding(.top, 4)
+            } label: {
+                Text("Read HA state (diagnostic)")
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(minHeight: 44)
             }
-            .font(.caption).tint(.secondary)
+            .font(.subheadline)
         }
     }
 
@@ -173,34 +292,48 @@ struct RelaySettingsView: View {
             Button { showSberLogin = true } label: {
                 Label(relay.hasSberToken ? "Re-login with Sber" : "Log in with Sber",
                       systemImage: "person.badge.key.fill")
-                    .frame(maxWidth: .infinity)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: 44)
             }
             .buttonStyle(.borderedProminent).tint(Theme.accent)
 
-            fieldRow("Relay device_id", text: $relay.deviceID, mono: true)
-
-            if relay.hasSberToken {
-                Button("Clear token", role: .destructive) { relay.clearSberToken() }.font(.caption)
+            VStack(alignment: .leading, spacing: 6) {
+                fieldRow("Sber relay device ID", text: $relay.deviceID, mono: true)
+                    .accessibilityIdentifier("relay-device-id")
+                RelayDeviceIDHint(value: relay.deviceID)
             }
 
-            DisclosureGroup("Paste token manually", isExpanded: $showManualToken) {
+            if relay.hasSberToken {
+                Button(role: .destructive) { relay.clearSberToken() } label: {
+                    Text("Clear token").frame(minHeight: 44)
+                }
+            }
+
+            DisclosureGroup(isExpanded: $showManualToken) {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("The `token` object from Home Assistant’s sberdevices config entry.")
-                        .font(.caption2).foregroundStyle(.secondary)
+                        .settingsDescription()
                     TextEditor(text: $sberTokenInput)
                         .frame(minHeight: 70)
-                        .font(.system(.caption2, design: .monospaced))
+                        .font(.system(.footnote, design: .monospaced))
+                        .accessibilityLabel("Sber token")
                         .scrollContentBackground(.hidden)
                         .padding(8)
                         .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10))
                     Button {
                         relay.importSberToken(sberTokenInput); sberTokenInput = ""
-                    } label: { Label("Import token", systemImage: "key.fill") }
-                        .disabled(sberTokenInput.isEmpty)
+                    } label: {
+                        Label("Import token", systemImage: "key.fill").frame(minHeight: 44)
+                    }
+                    .disabled(sberTokenInput.isEmpty)
                 }
                 .padding(.top, 4)
+            } label: {
+                Text("Paste token manually")
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(minHeight: 44)
             }
-            .font(.caption).tint(.secondary)
+            .font(.subheadline)
         }
     }
 
@@ -219,11 +352,15 @@ struct RelaySettingsView: View {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             Image(systemName: e.ok ? "checkmark.circle.fill" : "xmark.circle.fill")
                                 .foregroundStyle(e.ok ? Theme.success : Theme.danger).font(.caption)
+                                .accessibilityLabel(e.ok ? "Success" : "Issue")
                             VStack(alignment: .leading, spacing: 1) {
-                                Text(e.text).font(.system(.caption, design: .monospaced))
-                                Text(e.time, style: .time).font(.caption2).foregroundStyle(.secondary)
+                                Text(RelayPresentation.activityMessage(e.text, succeeded: e.ok))
+                                    .font(.footnote)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Text(e.time, style: .time).font(.caption).foregroundStyle(.secondary)
                             }
                         }
+                        .accessibilityElement(children: .combine)
                     }
                 }
             }
@@ -251,14 +388,22 @@ struct RelaySettingsView: View {
         }
     }
 
-    @ViewBuilder
-    private func fieldRow(_ placeholder: String, text: Binding<String>, mono: Bool = false, url: Bool = false) -> some View {
-        TextField(placeholder, text: text)
-            .font(mono ? .system(.footnote, design: .monospaced) : .body)
-            .textInputAutocapitalization(.never)
-            .autocorrectionDisabled()
-            .keyboardType(url ? .URL : .default)
-            .padding(.horizontal, 12).padding(.vertical, 10)
-            .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+    private func fieldRow(_ title: String, text: Binding<String>, mono: Bool = false,
+                          url: Bool = false, prompt: String = "") -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(.footnote.weight(.medium))
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityHidden(true)
+            TextField(title, text: text, prompt: Text(prompt))
+                .font(mono ? .system(.footnote, design: .monospaced) : .body)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .keyboardType(url ? .URL : .default)
+                .padding(.horizontal, 12).padding(.vertical, 10)
+                .frame(minHeight: 44)
+                .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .accessibilityLabel(Text(title))
+        }
     }
 }

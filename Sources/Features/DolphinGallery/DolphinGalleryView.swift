@@ -2,8 +2,21 @@ import ImageIO
 import SwiftUI
 import UIKit
 
+private extension DynamicTypeSize {
+    var dolphinGridColumns: [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: 10), count: isAccessibilitySize ? 1 : 2)
+    }
+
+    var dolphinRowLayout: AnyLayout {
+        isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 12))
+    }
+}
+
 struct DolphinGalleryView: View {
     @EnvironmentObject private var ble: FlipperBLE
+    @Environment(\.dynamicTypeSize) private var typeSize
     @StateObject private var model = DolphinGalleryModel()
     @State private var expandedLibrarySources: Set<DolphinLibrarySource> = []
     @State private var confirmsReset = false
@@ -44,7 +57,7 @@ struct DolphinGalleryView: View {
     private func librarySource(_ source: DolphinLibrarySource) -> some View {
         if source == .legacy {
             libraryDisclosure(source: source, count: DolphinCatalog.legacy.count) {
-                LazyVGrid(columns: libraryColumns, spacing: 10) {
+                LazyVGrid(columns: typeSize.dolphinGridColumns, spacing: 10) {
                     ForEach(DolphinCatalog.legacy) { animation in
                         DolphinLibraryTile(
                             animation: animation,
@@ -73,13 +86,6 @@ struct DolphinGalleryView: View {
         }
     }
 
-    private var libraryColumns: [GridItem] {
-        [
-            GridItem(.flexible(), spacing: 10),
-            GridItem(.flexible(), spacing: 10),
-        ]
-    }
-
     private func libraryDisclosure<Content: View>(
         source: DolphinLibrarySource,
         count: Int,
@@ -87,17 +93,11 @@ struct DolphinGalleryView: View {
         @ViewBuilder content: @escaping () -> Content
     ) -> some View {
         DolphinCollapsibleSection(isExpanded: expansionBinding(for: source)) {
-            HStack(spacing: 10) {
-                Image(systemName: source.systemImage)
-                    .foregroundStyle(Theme.accent)
-                    .frame(width: 22)
-                Text(source.rawValue)
-                    .fontWeight(.semibold)
-                Spacer()
-                Text(total.map { "\(count)/\($0)" } ?? "\(count)")
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
-            }
+            DolphinSourceHeading(
+                source: source,
+                count: total.map { "\(count)/\($0)" } ?? "\(count)",
+                isLibrary: true
+            )
         } content: {
             VStack(alignment: .leading, spacing: 10) {
                 content()
@@ -120,7 +120,7 @@ struct DolphinGalleryView: View {
     }
 
     private func packGrid(_ packs: [DolphinPackDescriptor]) -> some View {
-        LazyVGrid(columns: libraryColumns, spacing: 10) {
+        LazyVGrid(columns: typeSize.dolphinGridColumns, spacing: 10) {
             ForEach(packs) { pack in
                 DolphinLibraryTile(
                     animation: pack.animation,
@@ -224,7 +224,7 @@ struct DolphinGalleryView: View {
     private var collectionsCard: some View {
         SectionCard(title: "Collections", systemImage: "square.stack.3d.up") {
             ForEach(model.availableCollections) { collection in
-                HStack(spacing: 12) {
+                typeSize.dolphinRowLayout {
                     Button {
                         model.selectCollection(collection.id)
                     } label: {
@@ -240,32 +240,38 @@ struct DolphinGalleryView: View {
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
                         }
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
                     }
 
-                    Spacer()
-
                     if collection.id != DolphinGalleryModel.allCollectionID {
-                        NavigationLink {
-                            DolphinCollectionEditor(
-                                collection: collection,
-                                animations: model.availableAnimations
-                            ) {
-                                model.upsert($0)
+                        HStack(spacing: 12) {
+                            NavigationLink {
+                                DolphinCollectionEditor(
+                                    collection: collection,
+                                    animations: model.availableAnimations
+                                ) {
+                                    model.upsert($0)
+                                }
+                            } label: {
+                                Image(systemName: "pencil")
+                                    .frame(minWidth: 44, minHeight: 44)
+                                    .contentShape(Rectangle())
                             }
-                        } label: {
-                            Image(systemName: "pencil")
-                                .frame(width: 32, height: 32)
-                        }
-                        .accessibilityLabel("Edit \(collection.name)")
+                            .accessibilityLabel("Edit \(collection.name)")
 
-                        Button(role: .destructive) {
-                            model.deleteCollection(collection.id)
-                        } label: {
-                            Image(systemName: "trash")
-                                .frame(width: 32, height: 32)
+                            Button(role: .destructive) {
+                                model.deleteCollection(collection.id)
+                            } label: {
+                                Image(systemName: "trash")
+                                    .frame(minWidth: 44, minHeight: 44)
+                                    .contentShape(Rectangle())
+                            }
+                            .accessibilityLabel("Delete \(collection.name)")
                         }
-                        .accessibilityLabel("Delete \(collection.name)")
                     }
                 }
                 if collection.id != model.availableCollections.last?.id {
@@ -395,6 +401,7 @@ struct DolphinGalleryView: View {
 
 private struct DolphinCollectionEditor: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     private let originalID: UUID
     private let animations: [DolphinAnimation]
     private let onSave: (DolphinCollection) -> Void
@@ -477,13 +484,11 @@ private struct DolphinCollectionEditor: View {
         let sourceIDs = Set(sourceAnimations.map(\.id))
         let allSourceSelected = !sourceIDs.isEmpty && sourceIDs.isSubset(of: selection)
         return DolphinCollapsibleSection(isExpanded: expansionBinding(for: source)) {
-            HStack {
-                Label(source.rawValue, systemImage: source.systemImage)
-                Spacer()
-                Text("\(selection.intersection(sourceAnimations.map(\.id)).count)/\(sourceAnimations.count)")
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
-            }
+            DolphinSourceHeading(
+                source: source,
+                count: "\(selection.intersection(sourceAnimations.map(\.id)).count)/\(sourceAnimations.count)",
+                isLibrary: false
+            )
         } content: {
             if sourceAnimations.isEmpty {
                 Label("No animations", systemImage: "tray")
@@ -492,11 +497,12 @@ private struct DolphinCollectionEditor: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.vertical, 8)
             } else {
-                HStack {
+                typeSize.dolphinRowLayout {
                     Text("\(sourceAnimations.count) wallpapers")
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                    Spacer()
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     Button {
                         if allSourceSelected {
                             selection.subtract(sourceIDs)
@@ -514,10 +520,7 @@ private struct DolphinCollectionEditor: View {
                 }
                 .padding(.top, 10)
 
-                LazyVGrid(columns: [
-                    GridItem(.flexible(), spacing: 10),
-                    GridItem(.flexible(), spacing: 10),
-                ], spacing: 10) {
+                LazyVGrid(columns: typeSize.dolphinGridColumns, spacing: 10) {
                     ForEach(visibleAnimations) { animation in
                         DolphinAnimationTile(
                             animation: animation,
@@ -587,13 +590,13 @@ private struct DolphinLibraryTile: View {
             Text(animation.title)
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.primary)
-                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, minHeight: 32, alignment: .topLeading)
 
             Text(subtitle)
                 .font(.caption2)
                 .foregroundStyle(.secondary)
-                .lineLimit(1)
+                .fixedSize(horizontal: false, vertical: true)
 
             stateView
                 .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
@@ -819,6 +822,34 @@ private enum DolphinGIFLoader {
     }
 }
 
+private struct DolphinSourceHeading: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let source: DolphinLibrarySource
+    let count: String
+    let isLibrary: Bool
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: source.systemImage)
+                .foregroundStyle(isLibrary ? Theme.accent : Color.primary)
+                .fixedSize()
+                .accessibilityHidden(true)
+            typeSize.dolphinRowLayout {
+                Text(source.rawValue)
+                    .fontWeight(isLibrary ? .semibold : .regular)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(count)
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+    }
+}
+
 private struct DolphinCollapsibleSection<Label: View, Content: View>: View {
     @Binding private var isExpanded: Bool
     private let label: Label
@@ -848,6 +879,8 @@ private struct DolphinCollapsibleSection<Label: View, Content: View>: View {
                     Image(systemName: "chevron.right")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
+                        .fixedSize()
+                        .accessibilityHidden(true)
                         .rotationEffect(.degrees(isExpanded ? 90 : 0))
                 }
                 .contentShape(Rectangle())
@@ -885,7 +918,8 @@ private struct DolphinAnimationTile: View {
                 Text(animation.title)
                     .font(.caption)
                     .foregroundStyle(.primary)
-                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, minHeight: 32, alignment: .topLeading)
             }
             .padding(8)

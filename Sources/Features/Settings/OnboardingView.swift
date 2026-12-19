@@ -1,7 +1,6 @@
 import SwiftUI
 
-private struct OnboardStep: Identifiable {
-    let id = UUID()
+private struct OnboardStep {
     let icon: String
     let title: String
     let body: String
@@ -11,56 +10,85 @@ private struct OnboardStep: Identifiable {
 struct OnboardingView: View {
     var onDone: () -> Void
     @State private var page = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let steps: [OnboardStep] = [
         .init(icon: "dot.radiowaves.left.and.right",
               title: "Connect your Flipper",
-              body: "Open the Device tab and tap your Flipper to pair over Bluetooth. The status dot turns green when it's ready."),
+              body: "Open Home and choose your Flipper from Nearby at the top. If needed, tap Refresh connection. Wait for Ready before opening files."),
         .init(icon: "antenna.radiowaves.left.and.right",
               title: "Enable App Bridge",
               body: "On the Flipper: Settings → Bluetooth → App Bridge. This powers the Sber relay, AI Radar push and ARF offload."),
         .init(icon: "power",
               title: "Sber relay (optional)",
-              body: "In the Relay tab, tap “Log in with Sber” and set your device_id. Then toggle it by voice: “Hey Siri, toggle the relay.”"),
+              body: "Open Home → Tools → Relay, or Home → Relay if pinned. Tap the gear, log in with Sber and enter your relay’s device ID."),
         .init(icon: "chart.bar.xaxis",
               title: "AI Radar",
               body: "Run the AI Radar Bridge app on your Mac. The phone finds it automatically on your network — leave the bridge URL empty."),
         .init(icon: "externaldrive.badge.timemachine",
               title: "Backup & Remotes",
-              body: "Back up your SD card to the phone (Device → Backup), edit text files in Files, and fire favorite .sub remotes from Device → Remotes.")
+              body: "On Home, open Backup to save selected folders from your SD card to your iPhone. Files and Remotes are also on Home. Look in Tools for shortcuts that aren’t pinned.")
     ]
 
     var body: some View {
         VStack(spacing: 0) {
             TabView(selection: $page) {
-                ForEach(Array(steps.enumerated()), id: \.element.id) { idx, step in
-                    VStack(spacing: 24) {
-                        Spacer()
-                        Image(systemName: step.icon)
-                            .font(.system(size: 64)).foregroundStyle(Theme.accent)
-                        Text(step.title).font(.title2).bold().multilineTextAlignment(.center)
-                        Text(step.body)
-                            .multilineTextAlignment(.center).foregroundStyle(.secondary)
-                            .padding(.horizontal, 32)
-                        Spacer()
+                ForEach(steps.indices, id: \.self) { index in
+                    let step = steps[index]
+                    GeometryReader { proxy in
+                        ScrollView {
+                            VStack(spacing: 18) {
+                                Image(systemName: step.icon)
+                                    .font(.system(size: 52)).foregroundStyle(Theme.accent)
+                                    .accessibilityHidden(true)
+                                Text(step.title)
+                                    .font(.title2.bold())
+                                    .accessibilityAddTraits(.isHeader)
+                                Text(step.body)
+                                    .foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            .multilineTextAlignment(.center)
+                            .frame(maxWidth: 480)
+                            .padding(.horizontal, 24)
+                            .padding(.vertical, 16)
+                            .frame(maxWidth: .infinity, minHeight: max(0, proxy.size.height - 48))
+                        }
+                        .scrollBounceBehavior(.basedOnSize)
+                        .padding(.bottom, 48)
                     }
-                    .tag(idx)
+                    .tag(index)
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .always))
+            .indexViewStyle(.page(backgroundDisplayMode: .always))
 
-            Button {
-                if page < steps.count - 1 { withAnimation { page += 1 } } else { onDone() }
-            } label: {
-                Text(page < steps.count - 1 ? "Next" : "Get started")
-                    .frame(maxWidth: .infinity)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 16) { actions }
+                VStack(spacing: 4) { actions }
             }
-            .buttonStyle(.borderedProminent)
+            .frame(maxWidth: 480)
             .padding()
-
-            Button("Skip") { onDone() }
-                .font(.footnote)
-                .padding(.bottom, 8)
         }
+    }
+
+    @ViewBuilder private var actions: some View {
+        Button(action: onDone) {
+            Text("Skip").frame(minWidth: 44, minHeight: 44)
+        }
+        .foregroundStyle(.primary)
+        .accessibilityLabel("Skip introduction")
+        Button {
+            if page < steps.count - 1 {
+                withAnimation(reduceMotion ? nil : .default) { page += 1 }
+            } else {
+                onDone()
+            }
+        } label: {
+            Text(page < steps.count - 1 ? "Next" : "Get started")
+                .fontWeight(.semibold)
+                .frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .buttonStyle(.borderedProminent)
     }
 }

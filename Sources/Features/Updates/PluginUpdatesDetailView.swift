@@ -8,6 +8,7 @@ struct PluginUpdatesDetailView: View {
     @EnvironmentObject var ble: FlipperBLE
     @EnvironmentObject var transfer: TransferChannelStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ObservedObject var updater: PluginUpdater
     @State private var showReleasePicker = false
     @State private var expandedCategories: Set<String> = []   // collapsed by default
@@ -16,6 +17,7 @@ struct PluginUpdatesDetailView: View {
     @State private var showCleanupConfirmation = false
     @State private var cleanupConfirmedPaths: Set<String> = []
     @State private var detailsDrawerExpanded = false
+    private static let cleanupHistoryLimit = 12
 
     var body: some View {
         CardScroll(refreshAction: refreshCommunityApps) {
@@ -25,7 +27,7 @@ struct PluginUpdatesDetailView: View {
 
             // Keep only the folder tab's collapsed footprint in the page.
             // Release selection and long app lists slide over the overview.
-            Color.clear.frame(height: 58)
+            Color.clear.frame(height: BottomFolderMetrics.reservedHeight(for: dynamicTypeSize))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay(alignment: .bottom) {
@@ -45,26 +47,25 @@ struct PluginUpdatesDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button { showHelp = true } label: {
-                    Image(systemName: "questionmark.circle")
-                }
-                .accessibilityLabel("Community apps help")
-            }
-            ToolbarItem(placement: .topBarTrailing) {
                 NavigationLink { HistoryView(updater: updater) } label: {
                     Image(systemName: "clock.arrow.circlepath")
                 }
+                .accessibilityLabel("Community apps history")
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
+                    Button { showHelp = true } label: {
+                        Label("Community apps help", systemImage: "questionmark.circle")
+                    }
                     Button {
                         updater.resetBaseline()
                         Task { await updater.check(forceRemote: true) }   // forces the baseline choice → re-scan
                     } label: {
                         Label("Reset baseline / re-scan Flipper", systemImage: "arrow.clockwise.circle")
                     }
+                    .disabled(busy)
                 } label: { Image(systemName: "ellipsis.circle") }
-                .disabled(busy)
+                .accessibilityLabel("More Community apps actions")
             }
         }
         .task {
@@ -138,19 +139,20 @@ struct PluginUpdatesDetailView: View {
         detail: String,
         systemImage: String
     ) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: systemImage)
-                .font(.subheadline)
-                .foregroundStyle(lastRunNeedsAttention && title == "Last run" ? Theme.warning : Theme.accent)
-                .frame(width: 22)
-            Text(title)
-                .font(.subheadline.weight(.medium))
-            Spacer(minLength: 8)
+        AdaptivePair(spacing: 5) {
+            Label {
+                Text(title).font(.subheadline.weight(.medium))
+            } icon: {
+                Image(systemName: systemImage)
+                    .font(.subheadline)
+                    .foregroundStyle(lastRunNeedsAttention && title == "Last run" ? Theme.warning : Theme.accent)
+                    .frame(width: 22)
+            }
+        } trailing: {
             Text(detail)
                 .font(.caption)
                 .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.68)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -169,13 +171,13 @@ struct PluginUpdatesDetailView: View {
     }
 
     private var communityLastRunSummary: String {
-        if let result = updater.verifyResult {
-            return result.ok ? "Device check complete" : "Review required"
+        if let result = updater.verifyResult, !result.ok { return "Review required" }
+        if let cleanup = updater.lastCleanup, !cleanup.kept.isEmpty {
+            return "\(cleanup.kept.count) kept for review"
         }
+        if updater.verifyResult != nil { return "Device check complete" }
         if let cleanup = updater.lastCleanup {
-            return cleanup.kept.isEmpty
-                ? "\(cleanup.removed.count) cleaned"
-                : "\(cleanup.kept.count) kept for review"
+            return "\(cleanup.removed.count) cleaned"
         }
         return "No device check yet"
     }
@@ -194,7 +196,7 @@ struct PluginUpdatesDetailView: View {
         } else if !busy,
                   updater.selectedCount > 0 || updater.pendingCleanupCount > 0 {
             VStack(spacing: 7) {
-                HStack(spacing: 10) {
+                UpdateActionRow {
                     if updater.selectedCount > 0 {
                         compactCommunityAction(
                             title: "Install \(updater.selectedCount)",
@@ -289,17 +291,7 @@ struct PluginUpdatesDetailView: View {
         action: @escaping () -> Void
     ) -> some View {
         Button(role: role, action: action) {
-            Label(title, systemImage: systemImage)
-                .font(.caption2.weight(.semibold))
-                .lineLimit(1)
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 9)
-                .foregroundStyle(tint)
-                .background(tint.opacity(0.13), in: Capsule())
-                .overlay {
-                    Capsule().strokeBorder(tint.opacity(0.2), lineWidth: 1)
-                }
+            UpdateActionLabel(title: title, systemImage: systemImage, tint: tint, fillsWidth: true)
         }
         .buttonStyle(.plain)
     }
@@ -330,12 +322,12 @@ struct PluginUpdatesDetailView: View {
 
     private var communityDetailsPanel: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 7) {
+            AdaptivePair(spacing: 5) {
                 Label("COMMUNITY RELEASE", systemImage: "tag")
                     .font(.caption2.weight(.bold))
                     .foregroundStyle(Color.primary.opacity(0.62))
                     .tracking(0.8)
-                Spacer(minLength: 8)
+            } trailing: {
                 StatusPill(
                     text: updater.manualReleaseTag ?? "Auto",
                     color: updater.manualReleaseTag == nil ? Color.secondary : Theme.warning,
@@ -343,23 +335,18 @@ struct PluginUpdatesDetailView: View {
                 )
             }
 
-            HStack(spacing: 8) {
+            AdaptivePair(spacing: 5) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(updater.tag.isEmpty ? "No release loaded" : updater.tag)
                         .font(.caption2.weight(.semibold))
-                        .lineLimit(1)
+                        .fixedSize(horizontal: false, vertical: true)
                     Text(updater.manualReleaseTag == nil ? "Latest compatible release" : "Pinned release")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
-                Spacer(minLength: 8)
+            } trailing: {
                 Button { showReleasePicker = true } label: {
-                    Label("Choose", systemImage: "list.bullet")
-                        .font(.caption2.weight(.semibold))
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 5)
-                        .foregroundStyle(Theme.accent)
-                        .background(Theme.accent.opacity(0.13), in: Capsule())
+                    UpdateActionLabel(title: "Choose", systemImage: "list.bullet", tint: Theme.accent)
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("community-release-picker-action")
@@ -392,7 +379,7 @@ struct PluginUpdatesDetailView: View {
                 .font(.caption2.weight(.bold))
                 .foregroundStyle(Color.primary.opacity(0.62))
                 .tracking(0.8)
-            HStack(spacing: 8) {
+            UpdateActionRow(spacing: 8) {
                 compactCommunityAction(
                     title: "Scan Flipper",
                     systemImage: "magnifyingglass",
@@ -412,12 +399,12 @@ struct PluginUpdatesDetailView: View {
 
     private var changedAppsDetails: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 7) {
+            AdaptivePair(spacing: 5) {
                 Label("CHANGED APPS", systemImage: "checklist")
                     .font(.caption2.weight(.bold))
                     .foregroundStyle(Color.primary.opacity(0.62))
                     .tracking(0.8)
-                Spacer(minLength: 8)
+            } trailing: {
                 selectMenu
             }
             if updater.changedFromScan > 0 {
@@ -439,7 +426,7 @@ struct PluginUpdatesDetailView: View {
 
     private var lastRunDetails: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 7) {
+            AdaptivePair(spacing: 5) {
                 Label(
                     "LAST RUN",
                     systemImage: lastRunNeedsAttention
@@ -448,7 +435,7 @@ struct PluginUpdatesDetailView: View {
                 .font(.caption2.weight(.bold))
                 .foregroundStyle(lastRunNeedsAttention ? Theme.warning : Color.primary.opacity(0.62))
                 .tracking(0.8)
-                Spacer(minLength: 8)
+            } trailing: {
                 lastRunPills
             }
             if let result = updater.verifyResult {
@@ -462,13 +449,25 @@ struct PluginUpdatesDetailView: View {
     }
 
     private var cleanupReviewDetails: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Label("\(updater.cleanupReviewCount) path\(updater.cleanupReviewCount == 1 ? " needs" : "s need") review",
+        let reviews = updater.cleanupReviewCandidates
+        // Only link to an entry that is actually visible in Last Run. A changed
+        // reason or a path outside its capped list still needs its own row.
+        let remaining = reviews.filter { candidate in
+            guard let history = updater.lastCleanup,
+                  history.kept.prefix(Self.cleanupHistoryLimit).contains(candidate.legacyPath),
+                  let reason = history.keptReasons[PluginRouteReconciliation.pathIdentity(candidate.legacyPath)]
+            else { return true }
+            return updater.cleanupAssessment(for: candidate)?.reviewReason != reason
+        }
+        let repeated = reviews.count - remaining.count
+        let reference = repeated == 0 ? "" : " · \(repeated) shown in Last Run"
+        return VStack(alignment: .leading, spacing: 8) {
+            Label("\(reviews.count) path\(reviews.count == 1 ? " needs" : "s need") review\(reference)",
                   systemImage: "exclamationmark.triangle")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(Theme.warning)
                 .accessibilityIdentifier("community-cleanup-review-count")
-            ForEach(updater.cleanupReviewCandidates, id: \.legacyPath) { candidate in
+            ForEach(remaining, id: \.legacyPath) { candidate in
                 VStack(alignment: .leading, spacing: 3) {
                     Text(candidate.legacyPath)
                         .font(.system(.caption2, design: .monospaced))
@@ -500,7 +499,11 @@ struct PluginUpdatesDetailView: View {
                     .font(.caption2).foregroundStyle(.secondary)
                 Image(systemName: "checklist").font(.caption2).foregroundStyle(Theme.accent)
             }
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Rectangle())
         }
+        .accessibilityLabel("Select Community apps")
+        .accessibilityValue("\(updater.selectedCount) of \(updater.installableUpdates.count) selected")
     }
 
     private var hasFileChannel: Bool {
@@ -568,7 +571,8 @@ struct PluginUpdatesDetailView: View {
             Text("Removed obsolete Community Pack route\(cl.removed.count == 1 ? "" : "s") (verified history):")
                 .font(.caption2).foregroundStyle(Color.primary.opacity(0.72))
                 .accessibilityIdentifier("community-cleanup-removed")
-            Text(cl.removed.prefix(12).joined(separator: "\n") + (cl.removed.count > 12 ? "\n…" : ""))
+            Text(cl.removed.prefix(Self.cleanupHistoryLimit).joined(separator: "\n")
+                 + (cl.removed.count > Self.cleanupHistoryLimit ? "\n…" : ""))
                 .font(.system(.caption2, design: .monospaced)).foregroundStyle(Theme.success)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("community-cleanup-removed-paths")
@@ -577,7 +581,7 @@ struct PluginUpdatesDetailView: View {
             Text("Kept for review — these paths were not removed:")
                 .font(.caption2).foregroundStyle(Color.primary.opacity(0.72))
                 .accessibilityIdentifier("community-cleanup-kept")
-            ForEach(Array(cl.kept.prefix(12)), id: \.self) { path in
+            ForEach(Array(cl.kept.prefix(Self.cleanupHistoryLimit)), id: \.self) { path in
                 VStack(alignment: .leading, spacing: 3) {
                     Text(path).font(.system(.caption2, design: .monospaced))
                         .foregroundStyle(Theme.warning)
@@ -627,31 +631,38 @@ struct PluginUpdatesDetailView: View {
         let sel = items.filter(\.selected).count
         let box = sel == 0 ? "square" : (sel == items.count ? "checkmark.square.fill" : "minus.square.fill")
         let isOpen = expandedCategories.contains(category)
+        let categoryTitle = category.isEmpty ? "Other" : category
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 10) {
+            HStack(spacing: 5) {
                 Button { setSelected(sel < items.count, inCategory: category) } label: {
                     Image(systemName: box)
-                        .font(.caption)
+                        .font(.body)
                         .foregroundStyle(sel == 0 ? Color.primary.opacity(0.55) : Theme.accent)
-                        .frame(width: 22, height: 26)
+                        .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(sel < items.count ? "Select category" : "Deselect category")
+                .accessibilityValue("\(categoryTitle), \(sel) of \(items.count) selected")
                 Button {
                     withAnimation(.snappy) { toggleExpanded(category) }
                 } label: {
                     HStack(spacing: 6) {
-                        Text(category.isEmpty ? "Other" : category)
+                        Text(categoryTitle)
                             .font(.caption).fontWeight(.medium)
+                            .fixedSize(horizontal: false, vertical: true)
                         Text("\(sel)/\(items.count)")
                             .font(.caption2).foregroundStyle(.secondary).monospacedDigit()
                         Spacer()
                         Image(systemName: isOpen ? "chevron.down" : "chevron.right")
                             .font(.caption2).fontWeight(.semibold).foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
                     }
+                    .frame(minHeight: 44)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityValue(isOpen ? "Expanded" : "Collapsed")
             }
             if isOpen {
                 ForEach(items) { u in
@@ -693,10 +704,13 @@ struct PluginUpdatesDetailView: View {
                     Spacer()
                     Image(systemName: incompatibleExpanded ? "chevron.down" : "chevron.right")
                         .font(.caption2).fontWeight(.semibold).foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
                 }
+                .frame(minHeight: 44)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityValue(incompatibleExpanded ? "Expanded" : "Collapsed")
 
             if incompatibleExpanded {
                 ForEach(updater.blockedUpdates) { update in
@@ -789,14 +803,14 @@ struct PluginUpdatesDetailView: View {
     /// only thing that reaches back into the live array, and only by id, never by index.
     private func row(for u: PluginUpdate) -> some View {
         Toggle(isOn: selectionBinding(for: u.id)) {
-            HStack {
+            AdaptivePair(spacing: 4) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(u.name).font(.subheadline)
                     Text(updateSubtitle(u))
                         .font(.caption2)
                         .foregroundStyle(Color.primary.opacity(0.72))
                 }
-                Spacer()
+            } trailing: {
                 VStack(alignment: .trailing, spacing: 1) {
                     Text(u.needsRouteMigration ? "MOVE" : (u.isNew ? "NEW" : "UPD"))
                         .font(.caption2).bold()
@@ -807,6 +821,7 @@ struct PluginUpdatesDetailView: View {
                 }
             }
         }
+        .frame(minHeight: 44)
     }
 
     private func selectionBinding(for id: PluginUpdate.ID) -> Binding<Bool> {
@@ -881,17 +896,20 @@ private struct CommunityVerifyButton: View {
     var body: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 8) {
-                    Image(systemName: systemImage)
-                        .font(.subheadline.weight(.semibold))
-                    Text(title)
-                        .font(.subheadline.weight(.semibold))
-                        .lineLimit(1)
-                    Spacer(minLength: 4)
+                AdaptivePair(spacing: 4) {
+                    Label {
+                        Text(title).foregroundStyle(.primary)
+                    } icon: {
+                        Image(systemName: systemImage).foregroundStyle(tint)
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .multilineTextAlignment(.leading)
+                } trailing: {
                     if let count {
                         Text(count)
                             .font(.caption.weight(.semibold))
                             .monospacedDigit()
+                            .foregroundStyle(.primary)
                     }
                 }
 
@@ -904,7 +922,8 @@ private struct CommunityVerifyButton: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
-            .foregroundStyle(tint)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
             .background(
                 tint.opacity(colorScheme == .light ? 0.18 : 0.14),
                 in: RoundedRectangle(cornerRadius: 12, style: .continuous)

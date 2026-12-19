@@ -65,29 +65,36 @@ struct SourceRow: View {
     let busy: Bool
 
     var body: some View {
-        HStack(spacing: 12) {
-            ZStack {
-                Circle().fill(tint.opacity(0.16)).frame(width: 36, height: 36)
-                Image(systemName: icon).font(.subheadline).foregroundStyle(tint)
+        HStack(spacing: 10) {
+            Image(systemName: icon)
+                .resizable().scaledToFit()
+                .frame(width: 18, height: 18)
+                .foregroundStyle(tint)
+                .frame(width: 36, height: 36)
+                .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+                .accessibilityHidden(true)
+            AdaptivePair(spacing: 4) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                    Text(subtitle).font(.caption).foregroundStyle(Theme.secondaryText)
+                }
+            } trailing: {
+                if busy {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Label(badge.text, systemImage: badge.systemImage)
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(badge.color == .secondary ? Theme.secondaryText : badge.color)
+                }
             }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.subheadline).fontWeight(.medium).foregroundStyle(.primary)
-                Text(subtitle).font(.caption2).foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 8)
-            if busy {
-                ProgressView().scaleEffect(0.8)
-            } else {
-                Label(badge.text, systemImage: badge.systemImage)
-                    .font(.caption).fontWeight(.medium)
-                    .foregroundStyle(badge.color)
-                    .lineLimit(1)
-                    .layoutPriority(1)
-            }
-            Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.tertiary)
+            Image(systemName: "chevron.forward").font(.caption2).foregroundStyle(.secondary)
+                .accessibilityHidden(true)
         }
+        .multilineTextAlignment(.leading)
         .frame(minHeight: 44)
         .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(title), \(subtitle), \(busy ? SourceBadge.checking.text : badge.text)")
     }
 }
 
@@ -101,12 +108,14 @@ struct AttentionRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: systemImage).foregroundStyle(tint).frame(width: 20)
+            Image(systemName: systemImage).foregroundStyle(tint).accessibilityHidden(true)
             Text(text).font(.subheadline).foregroundStyle(.primary)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 8)
-            Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.tertiary)
+            Image(systemName: "chevron.forward").font(.caption2).foregroundStyle(.secondary).accessibilityHidden(true)
         }
+        .frame(minHeight: 44)
+        .multilineTextAlignment(.leading)
         .contentShape(Rectangle())
     }
 }

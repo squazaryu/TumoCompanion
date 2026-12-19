@@ -31,6 +31,7 @@ struct LoadingStateView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(title)
+        .accessibilityValue(detail ?? "")
     }
 }
 
@@ -44,23 +45,21 @@ struct UnifiedProgressView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
+            AdaptivePair(spacing: 4) {
                 Text(title)
                     .font(.callout.weight(.semibold))
-                    .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 8)
+            } trailing: {
                 if let detail, !detail.isEmpty {
                     Text(detail)
-                        .font(.caption2)
+                        .font(.caption)
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
-                        .lineLimit(2)
-                        .multilineTextAlignment(.trailing)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            if let fraction {
-                ProgressView(value: min(max(fraction, 0), 1))
+            if let normalizedFraction {
+                ProgressView(value: normalizedFraction)
             } else {
                 ProgressView()
             }
@@ -71,10 +70,15 @@ struct UnifiedProgressView: View {
         .accessibilityValue(progressAccessibilityValue)
     }
 
-    private var progressAccessibilityValue: String {
-        guard let fraction else { return detail ?? "In progress" }
-        return "(Int(min(max(fraction, 0), 1) * 100)) percent" +
-            (detail.map { " · \($0)" } ?? "")
+    private var normalizedFraction: Double? {
+        guard let fraction, fraction.isFinite else { return nil }
+        return min(max(fraction, 0), 1)
+    }
+
+    var progressAccessibilityValue: String {
+        let secondary = detail.flatMap { $0.isEmpty ? nil : $0 }
+        guard let normalizedFraction else { return secondary ?? "In progress" }
+        return "\(Int(normalizedFraction * 100)) percent" + (secondary.map { " · \($0)" } ?? "")
     }
 }
 
@@ -121,6 +125,7 @@ struct ActionableErrorView: View {
                 .fixedSize(horizontal: false, vertical: true)
             Button(actionTitle, systemImage: "arrow.clockwise", action: action)
                 .buttonStyle(.bordered)
+                .controlSize(.large)
                 .tint(Theme.accent)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
