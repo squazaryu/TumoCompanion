@@ -1,6 +1,59 @@
 import XCTest
 
 final class LiveDeckHomeUITests: XCTestCase {
+    func testDashboardFitsWithoutScrollingInLightMode() {
+        assertDashboardFits(appearance: "light")
+    }
+
+    func testDashboardFitsWithoutScrollingWithLargeType() {
+        assertDashboardFits(appearance: "dark", size: "UICTContentSizeCategoryAccessibilityXXXL")
+    }
+
+    func testDashboardFitsWithoutScrollingInLandscape() {
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        assertDashboardFits(appearance: "dark", landscape: true)
+    }
+
+    private func assertDashboardFits(appearance: String, size: String = "UICTContentSizeCategoryL",
+                                     landscape: Bool = false) {
+        let app = XCUIApplication()
+        app.launchArguments = ["-onboardingDone", "YES", "-appearanceMode", appearance,
+                               "-UIPreferredContentSizeCategoryName", size]
+        app.launch()
+        let tools = app.buttons["Tools"]
+        guard tools.waitForExistence(timeout: 6) else { return XCTFail("No tools button") }
+        let preview = app.buttons["Open Flipper screen"]
+        let initial = preview.frame
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "Dashboard \(appearance) \(size) \(landscape ? "wide" : "portrait")"
+        shot.lifetime = .keepAlways
+        add(shot)
+        if landscape { XCTAssertGreaterThan(app.frame.width, app.frame.height) }
+        XCTAssertEqual(app.scrollViews.count, 0, "Home should not be scrollable")
+        let actions = ["Open Flipper screen", "Info", "Open Files", "Open Apps", "Open Backup",
+                       "updates-open-center", "updates-source-firmware", "updates-source-packages",
+                       "updates-source-community", "updates-source-esp32", "Open Field Services",
+                       "Open Field Reports", "Open Field Kit", "Open WiFi Survey", "Open AI Radar",
+                       "Open Spectrum", "Tools"]
+        let buttons = actions.map { app.buttons[$0] }
+        var frames = [CGRect]()
+        for (name, button) in zip(actions, buttons) {
+            guard button.exists else { XCTFail("Missing \(name)"); continue }
+            let frame = button.frame
+            XCTAssertTrue(button.isHittable, name)
+            XCTAssertTrue(app.frame.contains(frame), "\(name) \(frame)")
+            XCTAssertGreaterThanOrEqual(frame.height, 44, name)
+            XCTAssertGreaterThanOrEqual(frame.width, 44, name)
+            for other in frames {
+                XCTAssertFalse(frame.insetBy(dx: 0.5, dy: 0.5).intersects(other), "\(name) \(frame) overlaps \(other)")
+            }
+            frames.append(frame)
+        }
+        app.swipeUp()
+        XCTAssertEqual(preview.frame.minY, initial.minY, accuracy: 1)
+    }
+
     func testHomeSourceListRendersInDarkMode() {
         let app = XCUIApplication()
         app.launchArguments = [
