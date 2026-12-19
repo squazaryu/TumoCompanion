@@ -129,14 +129,19 @@ struct FieldReportDetailView: View {
     }
 
     private func overview(_ snapshot: FieldReportSnapshot) -> some View {
-        SectionCard(title: snapshot.document.kind.title, systemImage: snapshot.document.kind.icon) {
+        let count = snapshot.document.rows.count
+        let noun = snapshot.document.kind == .uhf
+            ? (count == 1 ? "observed EPC" : "observed EPCs")
+            : (count == 1 ? "observation" : "observations")
+        return SectionCard(title: snapshot.document.kind.title, systemImage: snapshot.document.kind.icon) {
             HStack(alignment: .firstTextBaseline) {
-                Text("\(snapshot.document.rows.count)").font(.largeTitle.bold()).monospacedDigit()
-                Text(snapshot.document.kind == .uhf ? "observed EPCs" : "observations").foregroundStyle(.secondary)
+                Text("\(count)").font(.largeTitle.bold()).monospacedDigit()
+                Text(noun).foregroundStyle(Theme.secondaryText)
                 Spacer(minLength: 0)
             }
             Label(snapshot.file.name, systemImage: "doc.text")
-                .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                .font(.caption).foregroundStyle(Theme.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("field-report-source-file")
             if !snapshot.document.objects.isEmpty {
                 Text("Objects · " + snapshot.document.objects.joined(separator: ", ")).font(.subheadline)
@@ -190,13 +195,13 @@ struct FieldReportDetailView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     if report.kind == .uhf {
                         Text(row["epc"]).font(.system(.subheadline, design: .monospaced)).textSelection(.enabled)
-                        Text("Antenna \(row["antenna"]) · \(row["hits"]) observations").font(.caption)
+                        Text("Antenna \(row["antenna"]) · \(row["hits"]) \(row["hits"] == "1" ? "observation" : "observations")").font(.caption)
                         Text("Signal raw \(row["signal_raw"]) · frequency raw \(row["frequency_raw"])")
                             .font(.caption).foregroundStyle(.secondary)
                     } else if report.kind == .varta {
                         Text(row["id"]).font(.title2.monospaced()).textSelection(.enabled)
-                        LabeledContent("Source", value: row["source"])
-                        LabeledContent("Known prefix", value: row["known_prefix"] == "1" ? "Pattern matches" : "Not matched")
+                        reportValue("Source", row["source"])
+                        reportValue("Known prefix", row["known_prefix"] == "1" ? "Pattern matches" : "Not matched")
                         Text("Prefix and marker matches are not proof of authenticity or access rights.")
                             .font(.caption).foregroundStyle(.secondary)
                     } else if report.kind == .sensors {
@@ -204,13 +209,22 @@ struct FieldReportDetailView: View {
                         Text("\(row["temp_tenths"].isEmpty ? "—" : String(format: "%.1f °C", (Double(row["temp_tenths"]) ?? 0) / 10)) · \(row["humidity"].isEmpty ? "—" : row["humidity"] + "%")")
                             .font(.headline).monospacedDigit()
                     } else {
-                        LabeledContent("Sample \(row.id + 1)", value: "\(row["soc"])% · \(row["current_ma"]) mA")
+                        reportValue("Sample \(row.id + 1)", "\(row["soc"])% · \(row["current_ma"]) mA")
                         Text("Device clock \(row["timestamp"]) · heap \(row["heap_free"]) B").font(.caption).foregroundStyle(.secondary)
                     }
                 }.padding(.vertical, 5)
                 if row.id != report.rows.last?.id { Divider().opacity(0.3) }
             }
         }
+    }
+
+    private func reportValue(_ name: String, _ value: String) -> some View {
+        AdaptivePair(spacing: 3) {
+            Text(name)
+        } trailing: {
+            Text(value).foregroundStyle(Theme.secondaryText)
+        }
+        .accessibilityElement(children: .combine)
     }
 
     @MainActor private func load() async {

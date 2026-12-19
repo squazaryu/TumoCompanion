@@ -38,69 +38,56 @@ struct SettingsView: View {
         CardScroll {
             SettingsHeroCard()
 
-            SettingsCategoryCard(
-                title: "Personalization",
-                subtitle: "Dolphin Gallery, theme and iOS Home Screen icon styles",
-                systemImage: "paintbrush.pointed",
-                tint: Theme.accent
-            ) {
-                PersonalizationSettingsView()
+            VStack(spacing: 0) {
+                SettingsCategoryRow(
+                    identifier: "settings-personalization", title: "Personalization",
+                    subtitle: "Theme, app icon and Dolphin Gallery",
+                    systemImage: "paintbrush.pointed", tint: Theme.accent
+                ) { PersonalizationSettingsView() }
+                Divider()
+                SettingsCategoryRow(
+                    identifier: "settings-home-dashboard", title: "Home dashboard",
+                    subtitle: "Quick Access and More Tools",
+                    systemImage: "square.grid.2x2", tint: Theme.purple
+                ) { CustomizeHomeView() }
             }
+            .card(padding: 0)
 
-            SettingsCategoryCard(
-                title: "Home dashboard",
-                subtitle: "Choose Tools for Quick Access and the More Tools drawer",
-                systemImage: "square.grid.2x2",
-                tint: Theme.purple
-            ) {
-                CustomizeHomeView()
+            VStack(spacing: 0) {
+                SettingsCategoryRow(
+                    identifier: "settings-flipper-desktop", title: "Flipper desktop",
+                    subtitle: "Panels, startup page and auto-switching",
+                    systemImage: "rectangle.split.3x1", tint: Theme.accent
+                ) { FlipperPanelSettingsView() }
+                Divider()
+                SettingsCategoryRow(
+                    identifier: "settings-connectivity", title: "Connectivity",
+                    subtitle: "Bluetooth, iPhone services and Claude Buddy",
+                    systemImage: "antenna.radiowaves.left.and.right", tint: Theme.info
+                ) { ConnectivitySettingsView() }
+                Divider()
+                SettingsCategoryRow(
+                    identifier: "settings-automation", title: "Automation",
+                    subtitle: "Update notifications and background checks",
+                    systemImage: "bolt.badge.clock", tint: Theme.success
+                ) { AutomationSettingsView() }
             }
+            .card(padding: 0)
 
-            SettingsCategoryCard(
-                title: "Flipper desktop",
-                subtitle: "Device panels, startup page and automatic page switching",
-                systemImage: "rectangle.split.3x1",
-                tint: Theme.accent
-            ) {
-                FlipperPanelSettingsView()
+            VStack(spacing: 0) {
+                SettingsCategoryRow(
+                    identifier: "settings-developer", title: "Developer",
+                    subtitle: "GitHub access, console and diagnostics",
+                    systemImage: "wrench.and.screwdriver", tint: Theme.indigo
+                ) { DeveloperSettingsView() }
+                Divider()
+                SettingsCategoryRow(
+                    identifier: "settings-about", title: "About",
+                    subtitle: "Version, App Bridge and intro",
+                    systemImage: "info.circle", tint: .secondary
+                ) { AboutSettingsView() }
             }
-
-            SettingsCategoryCard(
-                title: "Connectivity",
-                subtitle: "BLE keep-alive, iPhone services and Claude Buddy passthrough",
-                systemImage: "antenna.radiowaves.left.and.right",
-                tint: Theme.info
-            ) {
-                ConnectivitySettingsView()
-            }
-
-            SettingsCategoryCard(
-                title: "Automation",
-                subtitle: "Local update notifications and background refresh status",
-                systemImage: "bolt.badge.clock",
-                tint: Theme.success
-            ) {
-                AutomationSettingsView()
-            }
-
-            SettingsCategoryCard(
-                title: "Developer",
-                subtitle: "GitHub access, App Bridge console and protocol diagnostics",
-                systemImage: "wrench.and.screwdriver",
-                tint: Theme.indigo
-            ) {
-                DeveloperSettingsView()
-            }
-
-            SettingsCategoryCard(
-                title: "About",
-                subtitle: "App Bridge status and onboarding",
-                systemImage: "info.circle",
-                tint: .secondary
-            ) {
-                AboutSettingsView()
-            }
-
+            .card(padding: 0)
         }
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)

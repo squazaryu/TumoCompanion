@@ -3,6 +3,7 @@ import UIKit
 
 struct PersonalizationSettingsView: View {
     @EnvironmentObject private var settings: SettingsStore
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var currentIcon = UIApplication.shared.alternateIconName
     @State private var iconError: String?
 
@@ -11,14 +12,19 @@ struct PersonalizationSettingsView: View {
             SectionCard(title: "Dolphin", systemImage: "photo.on.rectangle.angled") {
                 NavigationLink { DolphinGalleryView() } label: {
                     Label("Dolphin Gallery", systemImage: "rectangle.stack")
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
                 }
             }
 
             SectionCard(title: "Appearance", systemImage: "paintbrush") {
-                Picker("Theme", selection: $settings.appearance) {
-                    ForEach(AppearanceMode.allCases) { Text($0.label).tag($0) }
+                if typeSize.isAccessibilitySize {
+                    themePicker.pickerStyle(.menu).controlSize(.large)
+                } else {
+                    themePicker.pickerStyle(.segmented)
                 }
-                .pickerStyle(.segmented)
             }
 
             if UIApplication.shared.supportsAlternateIcons {
@@ -27,39 +33,47 @@ struct PersonalizationSettingsView: View {
                         Button { setIcon(option) } label: {
                             HStack(spacing: 12) {
                                 iconPreview(option)
+                                    .accessibilityHidden(true)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(option.label).foregroundStyle(.primary)
                                     if option == .purple || option == .mono {
-                                        Text("Keeps alpha for iOS Clear mode")
-                                            .font(.caption2)
-                                            .foregroundStyle(.secondary)
-                                            .fixedSize(horizontal: false, vertical: true)
+                                        Text("Transparent for iOS Clear mode").settingsDescription()
                                     }
                                 }
-                                Spacer()
+                                .multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, alignment: .leading)
                                 if currentIcon == option.alternateName {
                                     Image(systemName: "checkmark.circle.fill")
                                         .foregroundStyle(Theme.accent)
+                                        .accessibilityHidden(true)
                                 }
                             }
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel(Text("\(option.label) app icon"))
+                        .accessibilityAddTraits(currentIcon == option.alternateName ? .isSelected : [])
                         if option != AppIconOption.allCases.last { Divider().opacity(0.4) }
                     }
-                    Text("iOS controls the final Light, Dark, Tinted and Clear appearance from the Home Screen. TumoCompanion ships alpha-safe Clear assets; changing the app icon here only selects the source asset.")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                    Text("Choose the base icon here. Your Home Screen settings control its Light, Dark, Tinted or Clear appearance.")
+                        .settingsDescription()
                     if let iconError {
-                        Text(iconError)
-                            .font(.caption)
-                            .foregroundStyle(Theme.danger)
+                        Label(iconError, systemImage: "exclamationmark.triangle")
+                            .font(.footnote)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
         }
         .navigationTitle("Personalization")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var themePicker: some View {
+        Picker("Theme", selection: $settings.appearance) {
+            ForEach(AppearanceMode.allCases) { Text($0.label).tag($0) }
+        }
     }
 
     @ViewBuilder

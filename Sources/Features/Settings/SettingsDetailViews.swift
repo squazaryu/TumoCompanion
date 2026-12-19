@@ -15,20 +15,23 @@ struct ConnectivitySettingsView: View {
             SectionCard(title: "Connection", systemImage: "antenna.radiowaves.left.and.right") {
                 Toggle(isOn: $ble.keepAlive) {
                     Label("Keep bridge alive in background", systemImage: "bolt.horizontal.circle")
+                        .fixedSize(horizontal: false, vertical: true)
                 }
+                .frame(minHeight: 44)
                 .tint(Theme.accent)
                 Text("Allows Bluetooth events and reconnection while backgrounded. iOS can still suspend or terminate the app; force-quitting prevents automatic recovery. Channel checks run only in the foreground and yield to transfers.")
                     .settingsDescription()
             }
 
             SectionCard(title: "Transfer", systemImage: "arrow.up.arrow.down") {
-                HStack {
+                AdaptivePair {
                     Label("RPC chunk size", systemImage: "square.stack.3d.up")
-                    Spacer()
+                } trailing: {
                     Text("\(settings.transferChunkKiB) KiB")
                         .font(.system(.footnote, design: .monospaced))
-                        .foregroundStyle(Theme.accent)
+                        .foregroundStyle(.primary)
                 }
+                .accessibilityHidden(true)
                 Slider(
                     value: Binding(
                         get: { Double(settings.transferChunkKiB) },
@@ -38,6 +41,8 @@ struct ConnectivitySettingsView: View {
                     step: 1
                 )
                 .tint(Theme.accent)
+                .accessibilityLabel("RPC chunk size")
+                .accessibilityValue("\(settings.transferChunkKiB) KiB")
                 .accessibilityIdentifier("transfer-chunk-size")
                 Text("Larger chunks cut BLE round trips for apps and firmware staging. The effective limit is the Flipper firmware RPC buffer; use 8 KiB only with a firmware build that advertises at least that much credit.")
                     .settingsDescription()
@@ -48,14 +53,16 @@ struct ConnectivitySettingsView: View {
                     confirmForgetSavedFlipper = true
                 } label: {
                     Label("Forget saved Flipper and scan", systemImage: "trash")
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(minHeight: 44)
                 }
                 .accessibilityIdentifier("ble-forget-saved-flipper")
                 Text("Clears the last Flipper identifier used for automatic reconnection and starts a fresh scan. Use this after resetting the Flipper's Bluetooth keys, replacing the device, or if the app keeps reconnecting to a stale link.")
                     .settingsDescription()
                 if ble.state == .scanning {
                     Text("Scanning for Flippers…")
-                        .font(.caption2)
-                        .foregroundStyle(Theme.info)
+                        .font(.footnote)
                 }
             }
             .alert("Forget saved Flipper?", isPresented: $confirmForgetSavedFlipper) {
@@ -90,14 +97,18 @@ struct ConnectivitySettingsView: View {
                     Button("Open iOS Settings") {
                         if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
                     }
+                    .buttonStyle(.bordered)
+                    .controlSize(.large)
                 }
                 if let error = deviceServices.lastError {
-                    Text("Last error: \(error)")
-                        .font(.system(.caption2, design: .monospaced))
-                        .foregroundStyle(Theme.accent)
+                    Label("Last error: \(error)", systemImage: "exclamationmark.triangle")
+                        .font(.footnote)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 NavigationLink { FieldServicesView() } label: {
                     Label("Field Services settings", systemImage: "location.viewfinder")
+                        .multilineTextAlignment(.leading)
+                        .frame(minHeight: 44)
                 }
                 .accessibilityIdentifier("field-services-settings-link")
             }
@@ -109,22 +120,23 @@ struct ConnectivitySettingsView: View {
             SectionCard(title: "Claude Buddy", systemImage: "bell.badge") {
                 Toggle(isOn: $buddy.enabled) {
                     Label("Claude Buddy passthrough", systemImage: "bell.badge")
+                        .fixedSize(horizontal: false, vertical: true)
                 }
+                .frame(minHeight: 44)
                 .tint(Theme.accent)
                 if buddy.enabled {
-                    HStack {
-                        Image(systemName: buddy.active ? "dot.radiowaves.left.and.right" : "moon.zzz")
-                            .foregroundStyle(buddy.active ? Theme.success : .secondary)
-                        Text(buddy.active ? "Active — RPC is paused" : "Idle — RPC is available")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
+                    Label(buddy.active ? "Active — RPC is paused" : "Idle — RPC is available",
+                          systemImage: buddy.active ? "dot.radiowaves.left.and.right" : "moon.zzz")
+                        .font(.footnote)
+                        .fixedSize(horizontal: false, vertical: true)
                     if let last = buddy.lastEvent {
-                        Text("Last: \(last)").font(.caption2).foregroundStyle(.secondary)
+                        Text("Last: \(last)").settingsDescription()
                     }
                     Text("↓ \(buddy.bytesDown) B  ·  ↑ \(buddy.bytesUp) B")
-                        .font(.system(.caption2, design: .monospaced))
+                        .font(.system(.footnote, design: .monospaced))
                         .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityLabel("Received \(buddy.bytesDown) bytes, sent \(buddy.bytesUp) bytes")
                 }
                 Text("Passthrough arms only while the Claude Buddy app is active on the Flipper. Otherwise normal RPC access remains available.")
                     .settingsDescription()
@@ -135,13 +147,14 @@ struct ConnectivitySettingsView: View {
     }
 
     private func serviceRow(title: String, systemImage: String, status: DeviceServiceState) -> some View {
-        HStack {
+        VStack(alignment: .leading, spacing: 4) {
             Label(title, systemImage: systemImage)
-            Spacer()
             Text(status.label)
-                .font(.caption)
-                .foregroundStyle(status == .inUse ? Theme.success : .secondary)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
         }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(minHeight: 44)
     }
 }
 
@@ -151,12 +164,10 @@ struct AutomationSettingsView: View {
     var body: some View {
         CardScroll(refreshAction: refresh) {
             SectionCard(title: "Notifications", systemImage: "bell") {
-                HStack {
+                AdaptivePair {
                     Label("Update notifications", systemImage: "bell.badge")
-                    Spacer()
-                    Text(statusText)
-                        .font(.caption)
-                        .foregroundStyle(status == .authorized ? Theme.success : .secondary)
+                } trailing: {
+                    StatusPill(text: statusText, color: status == .authorized ? Theme.success : .secondary)
                 }
                 if status == .notDetermined {
                     Button("Enable notifications") {
@@ -166,10 +177,14 @@ struct AutomationSettingsView: View {
                             await refresh()
                         }
                     }
+                    .buttonStyle(.bordered)
+                    .controlSize(.large)
                 } else if status == .denied {
                     Button("Open iOS Settings") {
                         if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
                     }
+                    .buttonStyle(.bordered)
+                    .controlSize(.large)
                 }
                 Text("Checks when the app opens and whenever iOS grants background time. Pull down on this screen to re-read the current permission state.")
                     .settingsDescription()
@@ -211,27 +226,33 @@ struct AboutSettingsView: View {
     @EnvironmentObject private var settings: SettingsStore
     @EnvironmentObject private var ble: FlipperBLE
 
+    private var bridgeVersion: String {
+        guard ble.state == .ready else { return "Not ready" }
+        guard ble.supportsAppBridge else { return "Not detected" }
+        return ble.appBridgeV2 ? "v2 (FAB2)" : "v1 (FAB1)"
+    }
+
     var body: some View {
         CardScroll {
             SectionCard(title: "About", systemImage: "info.circle") {
-                HStack {
+                AdaptivePair {
                     Text("Version").foregroundStyle(.secondary)
-                    Spacer()
+                } trailing: {
                     Text(BuildInfo.label)
                         .font(.system(.footnote, design: .monospaced))
                         .accessibilityIdentifier("about-app-version")
                 }
                 Divider().opacity(0.4)
-                HStack {
+                AdaptivePair {
                     Text("App Bridge").foregroundStyle(.secondary)
-                    Spacer()
-                    Text(ble.state == .ready ? (ble.appBridgeV2 ? "v2 (FAB2)" : "v1 (FAB1)") : "—")
+                } trailing: {
+                    Text(bridgeVersion)
                         .font(.system(.footnote, design: .monospaced))
-                        .foregroundStyle(ble.appBridgeV2 ? Theme.success : .secondary)
                 }
                 Divider().opacity(0.4)
                 Button { settings.onboardingDone = false } label: {
                     Label("Show intro again", systemImage: "questionmark.circle")
+                        .frame(minHeight: 44)
                 }
                 Text("App Bridge negotiates automatically on connect: v2 (FAB2) when supported, otherwise v1 (FAB1).")
                     .settingsDescription()
@@ -296,7 +317,7 @@ private struct DiagnosticsCard: View {
                     ToolbarItem(placement: .confirmationAction) { Button("Done") { helpTopic = nil } }
                 }
             }
-            .presentationDetents([.medium])
+            .presentationDetents([.medium, .large])
         }
     }
 
@@ -309,10 +330,15 @@ private struct DiagnosticsCard: View {
         HStack(spacing: 12) {
             NavigationLink(destination: destination()) {
                 Label(title, systemImage: systemImage)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
             }
             Button { helpTopic = help } label: {
                 Image(systemName: "questionmark.circle").font(.title3)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .foregroundStyle(Theme.accent)

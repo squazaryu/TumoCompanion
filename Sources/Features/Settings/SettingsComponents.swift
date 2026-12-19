@@ -38,57 +38,64 @@ enum AppIconOption: String, CaseIterable, Identifiable {
     }
 }
 
-/// A compact entry point used by the top-level Settings screen. Long descriptions and
-/// toggles live one level deeper, so Settings stays scannable even as features grow.
-struct SettingsCategoryCard<Destination: View>: View {
+/// Keep identifiers independent of copy, localization and the selected theme.
+struct SettingsCategoryRow<Destination: View>: View {
+    let identifier: String
     let title: String
     let subtitle: String
     let systemImage: String
     let tint: Color
-    let destination: Destination
-
-    init(
-        title: String,
-        subtitle: String,
-        systemImage: String,
-        tint: Color,
-        @ViewBuilder destination: () -> Destination
-    ) {
-        self.title = title
-        self.subtitle = subtitle
-        self.systemImage = systemImage
-        self.tint = tint
-        self.destination = destination()
-    }
+    @ViewBuilder let destination: () -> Destination
 
     var body: some View {
-        NavigationLink { destination } label: {
-            HStack(spacing: 13) {
-                Image(systemName: systemImage)
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(tint)
-                    .frame(width: 38, height: 38)
-                    .background(tint.opacity(0.13), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(title)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.primary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(subtitle)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 8)
-                Image(systemName: "chevron.right")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.tertiary)
-            }
-            .contentShape(Rectangle())
+        NavigationLink(destination: destination) {
+            SettingsCategoryLabel(title: title, subtitle: subtitle, systemImage: systemImage, tint: tint)
         }
         .buttonStyle(.plain)
-        .accessibilityIdentifier("settings-\(title.lowercased().replacingOccurrences(of: " ", with: "-"))")
-        .card(padding: 14)
+        .accessibilityLabel(Text(title))
+        .accessibilityValue(Text(subtitle))
+        .accessibilityIdentifier(identifier)
+    }
+}
+
+struct SettingsCategoryLabel: View {
+    let title: String
+    let subtitle: String
+    let systemImage: String
+    let tint: Color
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        HStack(spacing: 12) {
+            if !typeSize.isAccessibilitySize {
+                Image(systemName: systemImage)
+                    .resizable().scaledToFit()
+                    .frame(width: 20, height: 20)
+                    .foregroundStyle(tint)
+                    .frame(width: 36, height: 36)
+                    .background(tint.opacity(0.13), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .accessibilityHidden(true)
+            }
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(.primary)
+                Text(subtitle)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.secondaryText)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Image(systemName: "chevron.forward")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+        }
+        .multilineTextAlignment(.leading)
+        .frame(minHeight: 44)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .contentShape(Rectangle())
     }
 }
 
@@ -98,27 +105,17 @@ struct SettingsHeroCard: View {
     @EnvironmentObject private var settings: SettingsStore
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 12) {
-                Image(systemName: "slider.horizontal.3")
-                    .font(.title2.weight(.semibold))
-                    .foregroundStyle(Theme.accent)
-                    .frame(width: 44, height: 44)
-                    .background(Theme.accent.opacity(0.14), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("TumoCompanion")
-                        .font(.title3.weight(.semibold))
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text("Personalize the app and its device bridge")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            HStack(spacing: 8) {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("TumoCompanion")
+                .font(.title3.weight(.semibold))
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            AdaptivePair(spacing: 8) {
                 StatusPill(text: connectionLabel, color: connectionColor, systemImage: connectionIcon)
+                    .accessibilityLabel("Connection: \(connectionLabel)")
+            } trailing: {
                 StatusPill(text: settings.appearance.label, color: .secondary, systemImage: "circle.lefthalf.filled")
-                Spacer(minLength: 0)
+                    .accessibilityLabel("Theme: \(settings.appearance.label)")
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -156,8 +153,8 @@ struct SettingsHeroCard: View {
 
 extension View {
     func settingsDescription() -> some View {
-        font(.caption2)
-            .foregroundStyle(.secondary)
+        font(.footnote)
+            .foregroundStyle(Theme.secondaryText)
             .fixedSize(horizontal: false, vertical: true)
     }
 }

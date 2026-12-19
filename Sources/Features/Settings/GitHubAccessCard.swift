@@ -17,9 +17,9 @@ struct GitHubAccessCard: View {
             }
 
             if let error = auth.errorMessage {
-                Text(error)
-                    .font(.caption2)
-                    .foregroundStyle(Theme.danger)
+                Label(error, systemImage: "exclamationmark.triangle")
+                    .font(.footnote)
+                    .foregroundStyle(.primary)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("github-auth-error")
             }
@@ -32,10 +32,11 @@ struct GitHubAccessCard: View {
 
     private func connectedContent(_ account: GitHubAccount) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 10) {
+            AdaptivePair(spacing: 10) {
                 Label("@\(account.login)", systemImage: "person.crop.circle.badge.checkmark")
                     .fontWeight(.medium)
-                Spacer()
+                    .fixedSize(horizontal: false, vertical: true)
+            } trailing: {
                 StatusPill(text: "Connected", color: Theme.success, systemImage: "checkmark.circle.fill")
             }
             .accessibilityIdentifier("github-auth-connected")
@@ -43,52 +44,53 @@ struct GitHubAccessCard: View {
             if let rate = auth.rateLimit {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("\(rate.remaining.formatted()) of \(rate.limit.formatted()) GitHub requests left")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.footnote.weight(.medium))
+                        .fixedSize(horizontal: false, vertical: true)
                     Text("Resets at \(rate.resetAt.formatted(date: .omitted, time: .shortened))")
-                        .font(.caption2)
-                        .foregroundStyle(.tertiary)
+                        .settingsDescription()
                 }
                 .accessibilityIdentifier("github-auth-rate-limit")
             }
 
             Text("Firmware, FW Packages, Community apps and ESP32 catalogs now share your authenticated GitHub allowance. TumoCompanion requests no repository permissions.")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+                .settingsDescription()
 
-            HStack(spacing: 10) {
+            AdaptivePair(spacing: 10) {
                 Button {
                     Task { await auth.restoreSession(force: true) }
                 } label: {
                     Label("Refresh", systemImage: "arrow.clockwise")
                 }
                 .buttonStyle(.bordered)
+                .controlSize(.large)
                 .disabled(auth.isWorking)
-
+            } trailing: {
                 Button(role: .destructive) {
                     auth.signOut()
                 } label: {
                     Label("Disconnect", systemImage: "rectangle.portrait.and.arrow.right")
                 }
                 .buttonStyle(.bordered)
+                .controlSize(.large)
             }
         }
     }
 
     private func authorizationContent(_ authorization: GitHubDeviceAuthorization) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
+            AdaptivePair {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("ONE-TIME CODE")
-                        .font(.caption2)
+                    Text("One-time code")
+                        .font(.footnote)
                         .foregroundStyle(.secondary)
                     Text(authorization.userCode)
                         .font(.system(.title3, design: .monospaced, weight: .semibold))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .speechSpellsOutCharacters()
                         .textSelection(.enabled)
                         .accessibilityIdentifier("github-auth-user-code")
                 }
-                Spacer()
+            } trailing: {
                 Button {
                     UIPasteboard.general.string = authorization.userCode
                     codeCopied = true
@@ -96,12 +98,11 @@ struct GitHubAccessCard: View {
                     Label(codeCopied ? "Copied" : "Copy", systemImage: codeCopied ? "checkmark" : "doc.on.doc")
                 }
                 .buttonStyle(.bordered)
+                .controlSize(.large)
             }
 
             Text("Open GitHub, enter this code and approve TumoCompanion. The code expires at \(authorization.expiresAt.formatted(date: .omitted, time: .shortened)).")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+                .settingsDescription()
 
             PillButton(title: "Open GitHub", systemImage: "safari") {
                 UIPasteboard.general.string = authorization.userCode
@@ -110,44 +111,44 @@ struct GitHubAccessCard: View {
             }
             .accessibilityIdentifier("github-auth-open")
 
-            HStack(spacing: 8) {
-                ProgressView()
-                    .controlSize(.small)
-                Text("Waiting for GitHub approval…")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                Spacer()
-                Button("Cancel") { auth.cancelSignIn() }
-                    .buttonStyle(.borderless)
+            AdaptivePair {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small).accessibilityHidden(true)
+                    Text("Waiting for GitHub approval…").settingsDescription()
+                }
+            } trailing: {
+                Button { auth.cancelSignIn() } label: {
+                    Text("Cancel").frame(minWidth: 44, minHeight: 44)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Cancel GitHub sign-in")
             }
         }
     }
 
     private var disconnectedContent: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 10) {
+            AdaptivePair(spacing: 10) {
                 Label(
                     auth.hasStoredCredential ? "Checking stored account" : "Anonymous GitHub access",
                     systemImage: auth.hasStoredCredential ? "person.crop.circle.badge.clock" : "person.crop.circle"
                 )
-                Spacer()
+                .fixedSize(horizontal: false, vertical: true)
+            } trailing: {
                 StatusPill(
                     text: auth.hasStoredCredential ? "Checking" : "60 / hour",
                     color: auth.hasStoredCredential ? Theme.accent : .secondary
                 )
             }
 
-            Text("Anonymous GitHub requests share a 60-per-hour IP limit. Connecting your account raises the personal allowance to 5,000 per hour and prevents catalog lockouts.")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            Text("Anonymous requests share an IP limit of 60 per hour. Signing in gives your account a separate allowance of 5,000 requests per hour.")
+                .settingsDescription()
 
             if auth.isWorking {
                 HStack(spacing: 8) {
                     ProgressView()
                     Text("Contacting GitHub…")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .settingsDescription()
                 }
             } else {
                 PillButton(title: "Sign in with GitHub", systemImage: "person.badge.key") {
@@ -158,9 +159,7 @@ struct GitHubAccessCard: View {
             }
 
             Text("The OAuth token stays in the iOS Keychain, is never copied to Flipper and is removed locally when you disconnect.")
-                .font(.caption2)
-                .foregroundStyle(.tertiary)
-                .fixedSize(horizontal: false, vertical: true)
+                .settingsDescription()
         }
     }
 }
