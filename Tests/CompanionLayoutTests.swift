@@ -73,6 +73,16 @@ final class CompanionLayoutTests: XCTestCase {
         }
     }
 
+    func testStoppingDiscoveryRetainsBothTheResultsAndARefreshAction() {
+        XCTAssertEqual(HomeDiscoveryControls(state: .scanning, hasResults: true), .nearby(refresh: false))
+        XCTAssertEqual(HomeDiscoveryControls(state: .disconnected, hasResults: true), .nearby(refresh: true))
+        XCTAssertEqual(HomeDiscoveryControls(state: .disconnected, hasResults: false), .refresh)
+        XCTAssertEqual(HomeDiscoveryControls(state: .ready, hasResults: true), .refresh)
+        for state: FlipperConnectionState in [.unauthorized, .poweredOff, .scanning, .connecting] {
+            XCTAssertEqual(HomeDiscoveryControls(state: state, hasResults: false), .none)
+        }
+    }
+
     @MainActor
     func testCoreTextColorsAreReadableOnCardsInBothThemes() throws {
         func luminance(_ color: UIColor, traits: UITraitCollection) throws -> Double {

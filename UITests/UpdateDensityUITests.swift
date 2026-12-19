@@ -27,6 +27,10 @@ final class UpdateDensityUITests: XCTestCase {
     func testPackageInstallAndCleanupHaveSeparateTargets() {
         let app = launch(["-fw-packages-action-bar-qa"], appearance: "dark")
         checkPair(app.buttons["fw-packages-install-action"], app.buttons["fw-packages-cleanup-action"], in: app)
+        let actions = app.buttons["fw-packages-install-action"].frame
+        let drawer = app.buttons["fw-packages-details-drawer-toggle"].frame
+        XCTAssertGreaterThanOrEqual(drawer.minY - actions.maxY, 4)
+        XCTAssertLessThanOrEqual(drawer.minY - actions.maxY, 32, "The action bar must sit next to the folder tab")
     }
 
     func testPackageGroupSelectionAndExpansionAreDistinct() {
