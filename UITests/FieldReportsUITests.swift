@@ -32,6 +32,10 @@ final class FieldReportsUITests: XCTestCase {
             for _ in 0..<5 where !session.isHittable { app.swipeUp() }
             XCTAssertTrue(session.waitForExistence(timeout: 5)); session.tap()
             XCTAssertTrue(app.navigationBars["Session report"].waitForExistence(timeout: 5))
+            if kind == "varta" {
+                XCTAssertTrue(app.staticTexts["observation"].waitForExistence(timeout: 3))
+                XCTAssertFalse(app.staticTexts["observations"].exists)
+            }
             let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
             shot.name = "Field Reports \(kind) \(appearance) large text"; shot.lifetime = .keepAlways; add(shot)
             for _ in 0..<8 where !app.buttons["field-report-export"].isHittable { app.swipeUp() }

@@ -87,6 +87,10 @@ final class ConnectionStatusUITests: XCTestCase {
         let fraction = preview.frame.width / app.windows.firstMatch.frame.width
         XCTAssertGreaterThan(fraction, 0.35)
         XCTAssertLessThan(fraction, 0.60)
+        let tools = app.buttons["Tools"]
+        let bar = app.tabBars.firstMatch.frame
+        XCTAssertLessThanOrEqual(tools.frame.maxY, bar.minY - 2, "Tools \(tools.frame) vs tab bar \(bar)")
+        XCTAssertFalse(app.scrollViews.firstMatch.exists)
         let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         screenshot.name = "Console preview height - \(renderer ?? "mock") - \(appearance) - \(textSize)"
         screenshot.lifetime = .keepAlways
@@ -153,6 +157,7 @@ final class ConnectionStatusUITests: XCTestCase {
         let check = app.buttons["connection-check"]
         XCTAssertFalse(check.exists)
         XCTAssertTrue(app.staticTexts["Last frame"].exists == lastFrame)
+        XCTAssertLessThanOrEqual(app.buttons["Tools"].frame.maxY, app.tabBars.firstMatch.frame.minY - 2)
         let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         screenshot.name = "Connection \(state) - \(appearance)\(largeType ? " - large type" : "")"
         screenshot.lifetime = .keepAlways

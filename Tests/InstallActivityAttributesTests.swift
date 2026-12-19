@@ -2,6 +2,35 @@ import XCTest
 import UnleashedShared
 
 final class InstallActivityAttributesTests: XCTestCase {
+    func testIslandAccessibilityReadsProgressOrWaitsWithoutAnnouncingAnOldPercentage() {
+        var state = InstallActivityAttributes.ContentState(
+            current: 1, total: 4, detail: "Example", phase: .running, stage: .verifying
+        )
+        XCTAssertEqual(state.islandAccessibilityLabel(title: "Library", isStale: false),
+                       "Library, Verifying, 25%")
+        XCTAssertEqual(state.islandAccessibilityLabel(title: "Library", isStale: true),
+                       "Library, Waiting for TumoCompanion")
+        state.total = 0
+        XCTAssertEqual(state.islandAccessibilityLabel(title: "Library", isStale: false),
+                       "Library, Verifying, Total not available")
+    }
+
+    func testIslandAccessibilityDistinguishesTerminalStatesEvenWhenStale() {
+        let cases: [(InstallActivityAttributes.ContentState.Phase, String)] = [
+            (.succeeded, "Done"), (.completedWithIssues, "Completed with issues"),
+            (.failed, "Failed"), (.stopped, "Stopped"),
+        ]
+        for (phase, spokenResult) in cases {
+            let state = InstallActivityAttributes.ContentState(
+                current: 1, total: 4, detail: "Example", phase: phase
+            )
+            for stale in [false, true] {
+                XCTAssertEqual(state.islandAccessibilityLabel(title: "Library", isStale: stale),
+                               "Library, \(spokenResult)")
+            }
+        }
+    }
+
     func testProgressNormalizesInvalidCounts() {
         let state = InstallActivityAttributes.ContentState(
             current: -3,

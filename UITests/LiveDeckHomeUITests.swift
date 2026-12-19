@@ -1,6 +1,40 @@
 import XCTest
 
 final class LiveDeckHomeUITests: XCTestCase {
+    func testSettingsAndDisconnectedBackupAreReachableInBothThemes() {
+        for style in ["light", "dark"] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-onboardingDone", "YES", "-appearanceMode", style]
+            app.launch()
+            let settings = app.tabBars.buttons["Settings"]
+            XCTAssertTrue(settings.waitForExistence(timeout: 5))
+            settings.tap()
+            let ids = ["personalization", "home-dashboard", "flipper-desktop",
+                       "connectivity", "automation", "developer", "about"]
+            for id in ids {
+                let row = app.buttons["settings-\(id)"]
+                guard row.waitForExistence(timeout: 3) else { return XCTFail("Missing \(id)") }
+                XCTAssertGreaterThanOrEqual(row.frame.height, 44)
+            }
+            capturePage("Settings \(style)")
+            app.tabBars.buttons["Home"].tap()
+            app.buttons["Open Backup"].tap()
+            XCTAssertTrue(app.navigationBars["Backup & Restore"].waitForExistence(timeout: 4))
+            XCTAssertTrue(app.staticTexts["Connect to see folders."].exists)
+            XCTAssertFalse(app.staticTexts["Loading folders…"].exists)
+            XCTAssertFalse(app.buttons["Back up now"].isEnabled)
+            capturePage("Backup offline \(style)")
+            app.terminate()
+        }
+    }
+
+    private func capturePage(_ name: String) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
     func testDashboardFitsWithoutScrollingInLightMode() {
         assertDashboardFits(appearance: "light")
     }
@@ -31,6 +65,8 @@ final class LiveDeckHomeUITests: XCTestCase {
         add(shot)
         if landscape { XCTAssertGreaterThan(app.frame.width, app.frame.height) }
         XCTAssertEqual(app.scrollViews.count, 0, "Home should not be scrollable")
+        let tabBar = app.tabBars.firstMatch.frame
+        XCTAssertLessThanOrEqual(tools.frame.maxY, tabBar.minY - 2, "Tools must sit above the floating tab bar: \(tools.frame) vs \(tabBar)")
         let actions = ["Open Flipper screen", "Info", "Open Files", "Open Apps", "Open Backup",
                        "updates-open-center", "updates-source-firmware", "updates-source-packages",
                        "updates-source-community", "updates-source-esp32", "Open Field Services",
@@ -101,7 +137,9 @@ final class LiveDeckHomeUITests: XCTestCase {
 
         app.buttons["Tools"].tap()
         XCTAssertFalse(app.buttons["Open ESP32"].exists)
-        XCTAssertTrue(app.staticTexts["2 available"].exists)
+        let remaining = ["Open Relay", "Open TumoNet", "Open Remotes", "Open Media Remote"]
+        XCTAssertTrue(app.staticTexts["\(remaining.count) available"].waitForExistence(timeout: 3))
+        for label in remaining { XCTAssertTrue(app.buttons[label].isHittable, label) }
         XCTAssertTrue(app.buttons["Open Remotes"].exists)
         XCTAssertFalse(app.staticTexts["CURRENT ACTIVITY"].exists)
         XCTAssertFalse(app.staticTexts["Tap screen to open remote"].exists)
@@ -110,6 +148,9 @@ final class LiveDeckHomeUITests: XCTestCase {
         screenshot.name = "Live Deck home - tools open"
         screenshot.lifetime = .keepAlways
         add(screenshot)
+        app.buttons["Close tools"].tap()
+        XCTAssertTrue(app.buttons["Tools"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.buttons["Open Remotes"].exists)
     }
 
     func testFirmwareSourceStaysOnDemandUntilOpened() {
@@ -257,6 +298,8 @@ final class LiveDeckHomeUITests: XCTestCase {
 
         XCTAssertTrue(app.navigationBars["Home"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["FLIPPER CONSOLE"].exists)
+        let source = app.buttons["updates-source-community"]
+        let initialFrame = source.frame
 
         let initialScreenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         initialScreenshot.name = "\(screenshotPrefix) - initial"
@@ -270,9 +313,10 @@ final class LiveDeckHomeUITests: XCTestCase {
 
         XCTAssertTrue(app.navigationBars["Home"].exists)
         XCTAssertTrue(app.staticTexts["FLIPPER CONSOLE"].exists)
+        XCTAssertEqual(source.frame, initialFrame, "A drag must not move the source or open it")
 
         let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        screenshot.name = "\(screenshotPrefix) - lightly scrolled"
+        screenshot.name = "\(screenshotPrefix) - after short drag"
         screenshot.lifetime = .keepAlways
         add(screenshot)
     }
