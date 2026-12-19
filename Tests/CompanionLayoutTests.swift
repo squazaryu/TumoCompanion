@@ -16,6 +16,7 @@ final class CompanionLayoutTests: XCTestCase {
 
             let panel = LiveDeckToolsPanel(tools: all, wide: layout.wide, isOpen: .constant(true)) { _ in XCTFail() }
                 .environment(\.dynamicTypeSize, .accessibility5)
+                .background(Color(uiColor: .systemBackground))
             let drawer = ImageRenderer(content: panel)
             drawer.proposedSize = ProposedViewSize(width: size.width - 24, height: nil)
             let image = try XCTUnwrap(drawer.uiImage)

@@ -7,6 +7,7 @@ import SwiftUI
 /// More Tools drawer automatically.
 struct CustomizeHomeView: View {
     @ObservedObject private var layout = HomeLayoutStore.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let consoleActions: [HomeTileID] = [.info, .files, .apps, .backup]
 
@@ -18,20 +19,22 @@ struct CustomizeHomeView: View {
         List {
             Section {
                 ForEach(consoleActions) { tile in
-                    HStack(spacing: 12) {
-                        icon(tile.systemImage, .secondary)
-                        Text(tile.title)
-                        Spacer()
+                    AdaptivePair {
+                        HStack(spacing: 12) {
+                            icon(tile.systemImage, .secondary)
+                            Text(tile.title)
+                        }
+                    } trailing: {
                         Text("Always available")
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.secondaryText)
                     }
                     .accessibilityElement(children: .combine)
                 }
             } header: {
                 Label("Flipper Console", systemImage: "rectangle.on.rectangle")
             } footer: {
-                Text("These four actions stay in the console card and are not affected by Tools Quick Access.")
+                Text("These four actions always stay beside the Flipper screen.")
             }
 
             Section {
@@ -46,10 +49,12 @@ struct CustomizeHomeView: View {
                             Text(tool.title)
                             Spacer()
                             Button {
-                                withAnimation { layout.toggleToolQuickAccess(tool.id) }
+                                withAnimation(reduceMotion ? nil : .default) { layout.toggleToolQuickAccess(tool.id) }
                             } label: {
                                 Image(systemName: "minus.circle.fill")
                                     .foregroundStyle(.secondary)
+                                    .frame(width: 44, height: 44)
+                                    .contentShape(Rectangle())
                             }
                             .buttonStyle(.borderless)
                             .accessibilityLabel("Remove \(tool.title) from Quick Access")
@@ -57,10 +62,27 @@ struct CustomizeHomeView: View {
                     }
                     .onMove { layout.reorderToolQuickAccess(from: $0, to: $1) }
                 }
+            } header: {
+                Label("Quick Access", systemImage: "square.grid.3x2")
+            } footer: {
+                Text("Pin up to six tools on Home. Tap Edit to reorder them, or remove one to free a spot.")
+            }
+
+            Section {
+                AdaptivePair {
+                    HStack(spacing: 12) {
+                        icon("folder", Theme.accent)
+                        Text("More Tools")
+                    }
+                } trailing: {
+                    Text("\(availableTools.count) available")
+                        .font(.caption)
+                        .foregroundStyle(Theme.secondaryText)
+                }
 
                 ForEach(availableTools) { tool in
                     Button {
-                        withAnimation { layout.toggleToolQuickAccess(tool.id) }
+                        withAnimation(reduceMotion ? nil : .default) { layout.toggleToolQuickAccess(tool.id) }
                     } label: {
                         HStack(spacing: 12) {
                             icon(tool.systemImage, tool.tint)
@@ -69,32 +91,16 @@ struct CustomizeHomeView: View {
                             Image(systemName: "plus.circle.fill")
                                 .foregroundStyle(layout.canAddToolQuickAccess(tool.id) ? Theme.accent : Color.secondary.opacity(0.45))
                         }
+                        .frame(minHeight: 44)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .disabled(!layout.canAddToolQuickAccess(tool.id))
                 }
             } header: {
-                Label("Quick Access", systemImage: "square.grid.3x2")
-            } footer: {
-                Text("Choose up to six tools for the Home dashboard. Selected tools are hidden from More Tools. Drag the selected rows to reorder them.")
-            }
-
-            Section {
-                HStack(spacing: 12) {
-                    icon("folder", .secondary)
-                    Text("More Tools")
-                    Spacer()
-                    Text("\(availableTools.count) available")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-
-                Text("Tools that are not in Quick Access remain available from the folder tab at the bottom of Home.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            } header: {
                 Label("Drawer", systemImage: "folder")
+            } footer: {
+                Text("These tools open from Tools on Home. Adding one moves it to Quick Access.")
             }
         }
         .navigationTitle("Home Layout")
@@ -109,6 +115,7 @@ struct CustomizeHomeView: View {
                 } label: {
                     Image(systemName: "ellipsis.circle")
                 }
+                .accessibilityLabel("Home layout options")
             }
         }
     }

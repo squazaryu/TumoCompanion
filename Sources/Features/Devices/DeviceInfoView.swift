@@ -344,17 +344,14 @@ private struct DeviceInfoValueRow: View {
     let value: String
 
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
+        AdaptivePair(spacing: 6) {
             Text(label)
                 .foregroundStyle(.secondary)
-                .fixedSize(horizontal: true, vertical: false)
+        } trailing: {
             Text(value)
-                .frame(maxWidth: .infinity, alignment: .trailing)
-                .multilineTextAlignment(.trailing)
-                .fixedSize(horizontal: false, vertical: true)
-                .layoutPriority(1)
                 .textSelection(.enabled)
         }
+        .accessibilityElement(children: .contain)
     }
 }
 
@@ -363,19 +360,8 @@ private struct DeviceInfoRawRow: View {
     let value: String
 
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            Text(key)
-                .font(.system(.caption2, design: .monospaced))
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: true, vertical: false)
-            Text(value)
-                .font(.system(.caption2, design: .monospaced))
-                .frame(maxWidth: .infinity, alignment: .trailing)
-                .multilineTextAlignment(.trailing)
-                .fixedSize(horizontal: false, vertical: true)
-                .layoutPriority(1)
-                .textSelection(.enabled)
-        }
+        DeviceInfoValueRow(label: key, value: value)
+            .font(.system(.caption2, design: .monospaced))
     }
 }
 

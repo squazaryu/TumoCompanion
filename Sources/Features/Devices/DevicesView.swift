@@ -12,11 +12,7 @@ struct DevicesView: View {
                 LiveDeckHomeView(path: $path, refreshAction: refreshConnection)
                     .navigationTitle("Home")
                     .navigationBarTitleDisplayMode(.inline)
-                    // Home is a compact dashboard, so changing from the
-                    // transparent scroll-edge appearance to an opaque bar
-                    // after the first scroll creates a distracting header.
-                    // Keep the bar background hidden for this root surface;
-                    // pushed destinations retain their own system appearance.
+                    // The fixed dashboard shares the navigation bar's surface.
                     .toolbarBackground(.hidden, for: .navigationBar)
                     .toolbar {
                         ToolbarItem(placement: .topBarTrailing) {
@@ -50,8 +46,7 @@ struct DevicesView: View {
     private func refreshConnection() async {
         ble.autoConnect()
         control.startScreenStream(for: .home)
-        // Give CoreBluetooth a short window to publish a retained-link state before
-        // the refresh control disappears. Never start a second scan here.
+        // Avoid starting a second scan while a retained link is reported.
         try? await Task.sleep(nanoseconds: 250_000_000)
     }
 

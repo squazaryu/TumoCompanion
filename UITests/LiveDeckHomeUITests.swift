@@ -191,6 +191,12 @@ final class LiveDeckHomeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["updates-source-community"].waitForExistence(timeout: 5))
         app.buttons["updates-source-community"].tap()
         XCTAssertTrue(app.navigationBars["Community apps"].waitForExistence(timeout: 3))
+        capturePage("Community toolbar from Home")
+        app.buttons["More Community apps actions"].tap()
+        let help = app.buttons["Community apps help"]
+        XCTAssertTrue(help.waitForExistence(timeout: 3))
+        help.tap()
+        XCTAssertTrue(app.navigationBars["Community apps help"].waitForExistence(timeout: 3))
 
         app.terminate()
         app.launch()
