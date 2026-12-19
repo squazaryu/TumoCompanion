@@ -9,6 +9,7 @@ struct TumoflipUpdaterView: View {
     @EnvironmentObject var ble: FlipperBLE
     @EnvironmentObject var transfer: TransferChannelStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ObservedObject var updater: TumoflipUpdater
     @State private var expanded: Set<String> = []
     @State private var pendingOverride: TumoflipFirmwareChannel?
@@ -45,7 +46,7 @@ struct TumoflipUpdaterView: View {
 
             // The folder tab is fixed above the app tab bar, matching Home
             // → Tools. Reserve only its collapsed height in the page flow.
-            Color.clear.frame(height: 58)
+            Color.clear.frame(height: BottomFolderMetrics.reservedHeight(for: dynamicTypeSize))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay(alignment: .bottom) {
@@ -151,8 +152,7 @@ struct TumoflipUpdaterView: View {
                 Text(detail)
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
         }
@@ -168,12 +168,12 @@ struct TumoflipUpdaterView: View {
 
     private var packageDetailsPanel: some View {
         VStack(alignment: .leading, spacing: 7) {
-            HStack(spacing: 7) {
+            AdaptivePair(spacing: 5) {
                 Label("PACKAGE CHANNEL", systemImage: "point.3.connected.trianglepath.dotted")
                     .font(.caption2.weight(.bold))
                     .foregroundStyle(Color.primary.opacity(0.62))
                     .tracking(0.7)
-                Spacer()
+            } trailing: {
                 StatusPill(
                     text: updater.firmwareRoute.channel.label,
                     color: channelColor(updater.firmwareRoute.channel),
@@ -185,12 +185,12 @@ struct TumoflipUpdaterView: View {
 
             Divider().opacity(0.45)
 
-            HStack(spacing: 7) {
+            AdaptivePair(spacing: 5) {
                 Label("PACKAGE GROUPS", systemImage: "shippingbox")
                     .font(.caption2.weight(.bold))
                     .foregroundStyle(Color.primary.opacity(0.62))
                     .tracking(0.7)
-                Spacer()
+            } trailing: {
                 Text(packageGroupsSummary)
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(Color.primary.opacity(0.62))
@@ -264,23 +264,25 @@ struct TumoflipUpdaterView: View {
                     .foregroundStyle(Theme.warning)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            HStack(spacing: 6) {
-                channelChoiceButton(
-                    "Auto",
-                    enabled: updater.manualChannelOverride != nil && !updater.busy,
-                    action: clearManualChannelOverride
-                )
-                channelChoiceButton(
-                    "Stable",
-                    enabled: !updater.busy && updater.manualChannelOverride != .stable,
-                    action: { requestChannelOverride(.stable) }
-                )
-                channelChoiceButton(
-                    "Dev",
-                    enabled: !updater.busy && updater.manualChannelOverride != .dev,
-                    action: { requestChannelOverride(.dev) }
-                )
-                Spacer(minLength: 2)
+            AdaptivePair(spacing: 4) {
+                UpdateActionRow(spacing: 6) {
+                    channelChoiceButton(
+                        "Auto",
+                        enabled: updater.manualChannelOverride != nil && !updater.busy,
+                        action: clearManualChannelOverride
+                    )
+                    channelChoiceButton(
+                        "Stable",
+                        enabled: !updater.busy && updater.manualChannelOverride != .stable,
+                        action: { requestChannelOverride(.stable) }
+                    )
+                    channelChoiceButton(
+                        "Dev",
+                        enabled: !updater.busy && updater.manualChannelOverride != .dev,
+                        action: { requestChannelOverride(.dev) }
+                    )
+                }
+            } trailing: {
                 catalogRevisionPicker
             }
 
@@ -336,16 +338,7 @@ struct TumoflipUpdaterView: View {
                     }
                 }
             } label: {
-                Label("Revision", systemImage: "clock.arrow.circlepath")
-                    .font(.caption2.weight(.semibold))
-                    .lineLimit(1)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .foregroundStyle(Theme.accent)
-                    .background(Theme.accent.opacity(0.14), in: Capsule())
-                    .overlay {
-                        Capsule().strokeBorder(Theme.accent.opacity(0.2), lineWidth: 1)
-                    }
+                UpdateActionLabel(title: "Revision", systemImage: "clock.arrow.circlepath", tint: Theme.accent)
             }
             .disabled(updater.busy)
             .accessibilityIdentifier("fw-packages-revision-picker")
@@ -353,33 +346,33 @@ struct TumoflipUpdaterView: View {
     }
 
     private func catalogSummary(_ manifest: TumoflipManifest) -> some View {
-        HStack(alignment: .center, spacing: 10) {
+        AdaptivePair(spacing: 5) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(packageRevisionDisplay)
                     .font(.caption2.weight(.semibold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
+                    .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("fw-packages-revision")
-                HStack(spacing: 3) {
+                AdaptivePair(spacing: 2) {
                     Text(firmwareCompatibilityDisplay(manifest))
                         .accessibilityIdentifier("fw-packages-compatible-firmware")
-                    Text("· API \(manifest.firmware.api)")
+                } trailing: {
+                    Text("API \(manifest.firmware.api)")
                 }
                 .font(.caption2)
-                .foregroundStyle(Color.primary.opacity(0.62))
-                .lineLimit(1)
-                .minimumScaleFactor(0.68)
+                .foregroundStyle(Color.primary.opacity(0.75))
             }
-            Spacer(minLength: 4)
+        } trailing: {
             if updater.firmwareFlashUnchanged {
-                Label(catalogRoleTitle(manifest), systemImage: "checkmark.shield.fill")
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(Theme.success)
-                    .lineLimit(1)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 5)
-                    .background(Theme.success.opacity(0.16), in: Capsule())
-                    .accessibilityIdentifier("fw-packages-apps-only")
+                Label {
+                    Text(catalogRoleTitle(manifest)).foregroundStyle(.primary)
+                } icon: {
+                    Image(systemName: "checkmark.shield.fill").foregroundStyle(Theme.success)
+                }
+                .font(.caption2.weight(.semibold))
+                .padding(.horizontal, 8)
+                .padding(.vertical, 5)
+                .background(Theme.success.opacity(0.16), in: Capsule())
+                .accessibilityIdentifier("fw-packages-apps-only")
             }
         }
         .padding(.horizontal, 10)
@@ -406,24 +399,21 @@ struct TumoflipUpdaterView: View {
     ) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.caption2.weight(.semibold))
-                .lineLimit(1)
+                .font(.caption.weight(.semibold))
                 .padding(.horizontal, 8)
-                .padding(.vertical, 4)
+                .padding(.vertical, 8)
+                .foregroundStyle(enabled ? Color.primary : Color.secondary)
+                .background(
+                    (enabled ? Theme.accent : Color.primary).opacity(enabled ? 0.16 : 0.10),
+                    in: Capsule()
+                )
+                .overlay {
+                    Capsule().strokeBorder((enabled ? Theme.accent : Color.primary).opacity(0.22), lineWidth: 1)
+                }
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .foregroundStyle(enabled ? Theme.accent : Color.primary.opacity(0.68))
-        .background(
-            (enabled ? Theme.accent : Color.primary).opacity(enabled ? 0.16 : 0.10),
-            in: Capsule()
-        )
-        .overlay {
-            Capsule()
-                .strokeBorder(
-                    (enabled ? Theme.accent : Color.primary).opacity(0.22),
-                    lineWidth: 1
-                )
-        }
         .disabled(!enabled)
         .accessibilityLabel(title)
         .accessibilityValue(enabled ? "Available" : "Unavailable")
@@ -462,7 +452,7 @@ struct TumoflipUpdaterView: View {
             updater.status(file: $0.target) != .upToDate
         }.count
         VStack(alignment: .leading, spacing: 5) {
-            HStack(alignment: .firstTextBaseline, spacing: 7) {
+            HStack(spacing: 4) {
                 if n > 0 {
                     // Tri-state selection is limited to standalone overlays. The
                     // firmware-owned baseline is visible, but cannot be overwritten
@@ -471,53 +461,66 @@ struct TumoflipUpdaterView: View {
                         Image(systemName: sel == 0 ? "square" : (sel == selectable ? "checkmark.square.fill" : "minus.square.fill"))
                             .font(.body)
                             .foregroundStyle(sel == 0 ? Color.secondary : Theme.accent)
-                            .frame(width: 24, height: 28)
+                            .frame(width: 44, height: 44)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .disabled(selectable == 0 || updater.busy || updater.validating)
                     .accessibilityIdentifier("fw-packages-select-\(g.key)")
+                    .accessibilityLabel(selectable == 0
+                        ? "\(g.title) selection" : (sel < selectable ? "Select \(g.title)" : "Deselect \(g.title)"))
+                    .accessibilityValue(selectable == 0 ? "No selectable files" : "\(sel) of \(selectable) selected")
                 } else {
                     Image(systemName: firmwareOwned > 0 ? "shippingbox" : "square")
                         .font(.body)
                         .foregroundStyle(.secondary)
-                        .frame(width: 24, height: 28)
+                        .frame(width: 44, height: 44)
+                        .accessibilityHidden(true)
                 }
 
-                Image(systemName: g.icon)
-                    .font(.caption)
-                    .foregroundStyle(Theme.warning)
-                    .frame(width: 18)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(g.title)
-                        .font(.caption.weight(.semibold))
-                        .lineLimit(1)
-                    if n > 0 {
-                        Text("\(sel)/\(selectable) · \(byteStr(updater.bytes(g.key)))")
-                            .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-                    } else if firmwareOwned > 0 {
-                        Text("\(firmwareOwned) built-in")
-                            .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-                            .accessibilityIdentifier("fw-packages-baseline-\(g.key)")
-                    }
+                if !dynamicTypeSize.isAccessibilitySize {
+                    Image(systemName: g.icon)
+                        .font(.caption)
+                        .foregroundStyle(Theme.warning)
+                        .frame(width: 18)
+                        .accessibilityHidden(true)
                 }
-                Spacer(minLength: 4)
-                PackageGroupStatusBadge(
-                    pendingUpdates: pendingUpdates,
-                    cleanupCount: cleanupEntries.count,
-                    accessibilityIdentifier: "fw-packages-status-\(g.key)"
-                )
-                if n > 0 {
+                AdaptivePair(spacing: 4) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(g.title)
+                            .font(.caption.weight(.semibold))
+                        if n > 0 && selectable == 0 {
+                            Text("No selectable files")
+                                .font(.caption2).foregroundStyle(Theme.secondaryText)
+                        } else if n > 0 {
+                            Text("\(sel)/\(selectable) · \(byteStr(updater.bytes(g.key)))")
+                                .font(.caption2).foregroundStyle(.secondary)
+                        } else if firmwareOwned > 0 {
+                            Text("\(firmwareOwned) built-in")
+                                .font(.caption2).foregroundStyle(.secondary)
+                                .accessibilityIdentifier("fw-packages-baseline-\(g.key)")
+                        }
+                    }
+                } trailing: {
+                    PackageGroupStatusBadge(
+                        pendingUpdates: pendingUpdates,
+                        cleanupCount: cleanupEntries.count,
+                        accessibilityIdentifier: "fw-packages-status-\(g.key)"
+                    )
+                }
+                if n > 0 || !cleanupEntries.isEmpty {
                     Button {
                         withAnimation { toggleExpanded(g.key) }
                     } label: {
                         Image(systemName: expanded.contains(g.key) ? "chevron.up" : "chevron.down")
                             .font(.caption).foregroundStyle(.secondary)
-                            .frame(width: 22, height: 28)
+                            .frame(width: 44, height: 44)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.borderless)
                     .accessibilityIdentifier("fw-packages-expand-\(g.key)")
+                    .accessibilityLabel("\(g.title) files")
+                    .accessibilityValue(expanded.contains(g.key) ? "Expanded" : "Collapsed")
                 }
             }
             if expanded.contains(g.key) {
@@ -526,25 +529,33 @@ struct TumoflipUpdaterView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Toggle(isOn: fileBinding(f.target)) {
                                 HStack(spacing: 8) {
-                                    Image(systemName: "doc").font(.caption2).foregroundStyle(.secondary)
-                                    VStack(alignment: .leading, spacing: 3) {
-                                        Text(fileName(f.target))
-                                            .font(.caption2)
-                                            .lineLimit(1)
-                                            .truncationMode(.middle)
-                                        fileStatusLabel(updater.status(file: f.target))
+                                    if !dynamicTypeSize.isAccessibilitySize {
+                                        Image(systemName: "doc").font(.caption2).foregroundStyle(.secondary)
+                                            .accessibilityHidden(true)
                                     }
-                                    Spacer()
-                                    Text(byteStr(f.bytes)).font(.caption2).foregroundStyle(.secondary).monospacedDigit()
+                                    AdaptivePair(spacing: 3) {
+                                        VStack(alignment: .leading, spacing: 3) {
+                                            Text(fileName(f.target))
+                                                .font(.caption)
+                                                .fixedSize(horizontal: false, vertical: true)
+                                            fileStatusLabel(updater.status(file: f.target))
+                                        }
+                                    } trailing: {
+                                        Text(byteStr(f.bytes)).font(.caption2).foregroundStyle(.secondary).monospacedDigit()
+                                    }
                                 }
                             }
+                            .frame(minHeight: 44)
                             .tint(Theme.accent)
                             .disabled(updater.busy || updater.validating || updater.isFileBlocked(f.target))
                             .accessibilityIdentifier(
                                 "fw-packages-file-\(g.key)-\(fileName(f.target))"
                             )
                             .accessibilityLabel(fileName(f.target))
-                            .accessibilityValue(fileStatusInfo(updater.status(file: f.target)).text)
+                            .accessibilityValue(
+                                (updater.isFileSelected(f.target) ? "Selected, " : "Not selected, ")
+                                    + fileStatusInfo(updater.status(file: f.target)).text
+                            )
                             if let reason = updater.blocked[f.target] {
                                 Label(reason, systemImage: "exclamationmark.octagon.fill")
                                     .font(.caption2).foregroundStyle(Theme.danger)
@@ -552,7 +563,7 @@ struct TumoflipUpdaterView: View {
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                         }
-                        .padding(.leading, 28)
+                        .padding(.leading, dynamicTypeSize.isAccessibilitySize ? 0 : 28)
                     }
                     ForEach(cleanupEntries, id: \.legacy) { entry in
                         HStack(alignment: .top, spacing: 8) {
@@ -570,7 +581,7 @@ struct TumoflipUpdaterView: View {
                             }
                             Spacer(minLength: 0)
                         }
-                        .padding(.leading, 28)
+                        .padding(.leading, dynamicTypeSize.isAccessibilitySize ? 0 : 28)
                         .accessibilityElement(children: .combine)
                         .accessibilityLabel("Cleanup required")
                         .accessibilityValue(entry.legacy)
@@ -841,11 +852,14 @@ struct TumoflipUpdaterView: View {
 
     private func fileStatusLabel(_ status: TumoflipInstaller.FileStatus) -> some View {
         let info = fileStatusInfo(status)
-        return Label(info.text, systemImage: info.icon)
-            .font(.caption2)
-            .foregroundStyle(info.color)
-            .labelStyle(.titleAndIcon)
-            .lineLimit(1)
+        return Label {
+            Text(info.text).foregroundStyle(.primary)
+        } icon: {
+            Image(systemName: info.icon).foregroundStyle(info.color)
+        }
+        .font(.caption2)
+        .labelStyle(.titleAndIcon)
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private func fileStatusInfo(
@@ -898,15 +912,14 @@ private struct PackageGroupStatusBadge: View {
                     .foregroundStyle(Theme.success)
             } else {
                 Text(actionSummary)
-                    .foregroundStyle(Theme.warning)
+                    .foregroundStyle(.primary)
                     .padding(.horizontal, 7)
                     .padding(.vertical, 4)
-                    .background(Theme.warning.opacity(0.16), in: Capsule())
+                    .background(Theme.warning.opacity(0.16), in: RoundedRectangle(cornerRadius: 10))
             }
         }
         .font(.caption2.weight(.medium))
-        .lineLimit(1)
-        .minimumScaleFactor(0.72)
+        .fixedSize(horizontal: false, vertical: true)
         .accessibilityIdentifier(accessibilityIdentifier)
     }
 
@@ -919,6 +932,48 @@ private struct PackageGroupStatusBadge: View {
             parts.append("\(cleanupCount) cleanup")
         }
         return parts.joined(separator: " · ")
+    }
+}
+
+/// Keep related actions adjacent when their natural widths fit. No button is
+/// removed or replaced when a third action or larger text requires more room.
+struct UpdateActionRow<Content: View>: View {
+    var spacing: CGFloat = 10
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: spacing) { content }
+            VStack(spacing: 6) { content }
+        }
+    }
+}
+
+/// Community actions fill their row; single FW actions retain their intrinsic width.
+struct UpdateActionLabel: View {
+    let title: String
+    let systemImage: String
+    let tint: Color
+    var fillsWidth = false
+
+    var body: some View {
+        Label {
+            Text(title)
+                .foregroundStyle(.primary)
+                .multilineTextAlignment(.center)
+        } icon: {
+            Image(systemName: systemImage).foregroundStyle(tint)
+        }
+        .font(.caption.weight(.semibold))
+        .labelStyle(.titleAndIcon)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: fillsWidth ? .infinity : nil)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .background(tint.opacity(0.14), in: Capsule())
+        .overlay { Capsule().strokeBorder(tint.opacity(0.2), lineWidth: 1) }
+        .frame(minWidth: 44, minHeight: 44)
+        .contentShape(Rectangle())
     }
 }
 
@@ -958,7 +1013,7 @@ struct FWPackagesActionBar: View {
                     .foregroundStyle(identityNotice.isBlocking ? Theme.danger : Theme.warning)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            HStack(spacing: 10) {
+            UpdateActionRow {
                 if installCount > 0 {
                     compactAction(
                         title: "Install \(installCount)",
@@ -1000,19 +1055,9 @@ struct FWPackagesActionBar: View {
         action: @escaping () -> Void
     ) -> some View {
         Button(role: role, action: action) {
-            Label(title, systemImage: systemImage)
-                .font(.caption2.weight(.semibold))
-                .labelStyle(.titleAndIcon)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 7)
+            UpdateActionLabel(title: title, systemImage: systemImage, tint: tint)
         }
         .buttonStyle(.plain)
-        .foregroundStyle(tint)
-        .background(tint.opacity(0.14), in: Capsule())
-        .overlay {
-            Capsule()
-                .strokeBorder(tint.opacity(0.18), lineWidth: 1)
-        }
     }
 
     private func transactionStop(title: String) -> some View {

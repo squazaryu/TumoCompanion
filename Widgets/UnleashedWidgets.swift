@@ -26,6 +26,7 @@ struct InstallLiveActivity: Widget {
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     InstallActivityStatusIcon(state: context.state)
+                        .accessibilityHidden(true)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     Text(context.state.progressText)
@@ -44,13 +45,20 @@ struct InstallLiveActivity: Widget {
                 }
             } compactLeading: {
                 InstallActivityStatusIcon(state: context.state)
+                    .accessibilityHidden(true)
             } compactTrailing: {
-                Text(context.state.compactProgressText)
+                Text(context.isStale && context.state.phase == .running ? "…" : context.state.compactProgressText)
                     .font(.caption2)
                     .monospacedDigit()
                     .lineLimit(1)
+                    .accessibilityLabel(context.state.islandAccessibilityLabel(
+                        title: context.attributes.title, isStale: context.isStale
+                    ))
             } minimal: {
                 InstallActivityStatusIcon(state: context.state)
+                    .accessibilityLabel(context.state.islandAccessibilityLabel(
+                        title: context.attributes.title, isStale: context.isStale
+                    ))
             }
             .keylineTint(accent)
         }

@@ -3671,7 +3671,16 @@ extension PluginUpdater {
         let mode = args.firstIndex(of: "-community-route-cleanup-qa").flatMap {
             args.indices.contains($0 + 1) ? args[$0 + 1] : nil
         }
-        if mode == "migration" {
+        if mode == "custom-history" {
+            // Independent past run and current actionable path. This fixture
+            // must not turn the default review-only example into a cleanup.
+            let custom = "/ext/apps/GPIO/custom_sensor.fap"
+            updater.lastCleanup = CleanupResult(
+                removed: ["/ext/apps/Games/4inrow.fap"], kept: [custom],
+                keptReasons: [PluginRouteReconciliation.pathIdentity(custom): .legacyUnrecognized])
+            updater.cleanupAssessments[PluginRouteReconciliation.pathIdentity(legacy)] = .removable
+            updater.phase = .idle
+        } else if mode == "migration" {
             let update = PluginUpdate(remotePath: target, name: "tpms_bridge", category: "Sensors",
                 pack: "extra", newMD5: candidate.canonicalMD5,
                 oldMD5: candidate.canonicalMD5, size: 40_680, needsRouteMigration: true)

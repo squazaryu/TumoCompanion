@@ -1,11 +1,30 @@
 import SwiftUI
 
+public extension InstallActivityAttributes.ContentState {
+    /// Compact and minimal islands have room for symbols, not spoken status.
+    func islandAccessibilityLabel(title: String, isStale: Bool) -> String {
+        let status: String
+        switch phase {
+        case .running where isStale:
+            status = "Waiting for TumoCompanion"
+        case .running:
+            let progress = display.isIndeterminate ? "Total not available" : progressText
+            status = "\(stageTitle), \(progress)"
+        case .completedWithIssues:
+            status = "Completed with issues"
+        case .succeeded, .failed, .stopped:
+            status = progressText
+        }
+        return title.isEmpty ? status : "\(title), \(status)"
+    }
+}
+
 public struct InstallActivityStatusIcon: View {
     public let state: InstallActivityAttributes.ContentState
     public init(state: InstallActivityAttributes.ContentState) { self.state = state }
 
     public var body: some View {
-        Image(systemName: symbol).foregroundStyle(color).accessibilityHidden(true)
+        Image(systemName: symbol).foregroundStyle(color)
     }
 
     private var symbol: String {
@@ -95,7 +114,7 @@ public struct InstallActivityCard: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                InstallActivityStatusIcon(state: state)
+                InstallActivityStatusIcon(state: state).accessibilityHidden(true)
                 Text(title).font(.headline).lineLimit(1).minimumScaleFactor(0.8)
                 Spacer(minLength: 4)
                 Text(state.progressText).font(.subheadline).fontWeight(.semibold)

@@ -58,7 +58,7 @@ final class UpdateDensityUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-onboardingDone", "YES", "-appearanceMode", appearance] + arguments
         if largeType {
-            app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL"]
+            app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
         }
         app.launch()
         let deny = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons.matching(

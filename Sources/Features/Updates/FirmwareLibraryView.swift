@@ -2,6 +2,8 @@ import SwiftUI
 
 struct FirmwareLibraryView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.colorScheme) private var colorScheme
     @EnvironmentObject private var ble: FlipperBLE
     @EnvironmentObject private var transfer: TransferChannelStore
     @ObservedObject var library: FirmwareLibrary
@@ -40,7 +42,7 @@ struct FirmwareLibraryView: View {
 
             // Match ESP32 and FW Packages: only the folder tab participates
             // in the page layout. Release history slides over the overview.
-            Color.clear.frame(height: 58)
+            Color.clear.frame(height: BottomFolderMetrics.reservedHeight(for: dynamicTypeSize))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay(alignment: .bottom) {
@@ -91,15 +93,16 @@ struct FirmwareLibraryView: View {
                 systemImage: transfer.activeChannel.systemImage
             ))
         ) {
-            HStack(spacing: 12) {
+            AdaptivePair(spacing: 6) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(library.installedVersion ?? "Flipper not identified")
                         .font(.subheadline).fontWeight(.semibold)
+                        .fixedSize(horizontal: false, vertical: true)
                     if let api = library.installedAPI {
                         Text("API \(api)").font(.caption2).foregroundStyle(.secondary)
                     }
                 }
-                Spacer()
+            } trailing: {
                 phasePill
             }
         }
@@ -194,19 +197,20 @@ struct FirmwareLibraryView: View {
         detail: String,
         systemImage: String
     ) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: systemImage)
-                .font(.subheadline)
-                .foregroundStyle(Theme.accent)
-                .frame(width: 22)
-            Text(title)
-                .font(.subheadline.weight(.medium))
-            Spacer(minLength: 8)
+        AdaptivePair(spacing: 5) {
+            Label {
+                Text(title).font(.subheadline.weight(.medium))
+            } icon: {
+                Image(systemName: systemImage)
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.accent)
+                    .frame(width: 22)
+            }
+        } trailing: {
             Text(detail)
                 .font(.caption)
                 .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -229,7 +233,7 @@ struct FirmwareLibraryView: View {
         let drawerChromeAndSections: CGFloat = 120
         let multiBuildHeaders = library.visibleGroups.filter { $0.releases.count > 1 }.count
         let groupHeaders = CGFloat(multiBuildHeaders) * 24
-        let releaseRows = CGFloat(min(library.visibleReleases.count, 5)) * 36
+        let releaseRows = CGFloat(min(library.visibleReleases.count, 5)) * 50
         // The selected release adds a backup offer and the inline confirmation.
         // Give them room until the panel reaches its scrollable maximum.
         let preflightRows: CGFloat = pendingRelease == nil ? 0 : 118
@@ -238,12 +242,12 @@ struct FirmwareLibraryView: View {
 
     private var releaseDetailsPanel: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 7) {
+            AdaptivePair(spacing: 5) {
                 Label("RELEASE CHANNEL", systemImage: "point.3.connected.trianglepath.dotted")
                     .font(.caption2.weight(.bold))
                     .foregroundStyle(Color.primary.opacity(0.62))
                     .tracking(0.8)
-                Spacer(minLength: 8)
+            } trailing: {
                 Text(library.selectedChannel.label)
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(.secondary)
@@ -252,12 +256,12 @@ struct FirmwareLibraryView: View {
 
             Divider().opacity(0.45)
 
-            HStack(spacing: 7) {
+            AdaptivePair(spacing: 5) {
                 Label("AVAILABLE BUILDS", systemImage: "square.stack.3d.up")
                     .font(.caption2.weight(.bold))
                     .foregroundStyle(Color.primary.opacity(0.62))
                     .tracking(0.8)
-                Spacer(minLength: 8)
+            } trailing: {
                 Text(releaseDrawerSummary)
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(.secondary)
@@ -281,13 +285,10 @@ struct FirmwareLibraryView: View {
     private func releaseGroupSection(_ group: FirmwareVersionGroup) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             if group.releases.count > 1 {
-                HStack(alignment: .firstTextBaseline, spacing: 7) {
-                    Image(systemName: "square.stack.3d.up")
-                        .font(.caption2)
-                        .foregroundStyle(Theme.accent)
-                    Text("\(library.selectedChannel.label) \(group.line)")
+                AdaptivePair(spacing: 4) {
+                    Label("\(library.selectedChannel.label) \(group.line)", systemImage: "square.stack.3d.up")
                         .font(.caption2.weight(.semibold))
-                    Spacer(minLength: 8)
+                } trailing: {
                     Text("\(group.releases.count) builds")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
@@ -333,30 +334,29 @@ struct FirmwareLibraryView: View {
         title: String,
         isLatest: Bool
     ) -> some View {
-        HStack(spacing: 7) {
+        HStack(spacing: 6) {
             Image(systemName: library.selectedChannel == .dev ? "hammer.fill" : "checkmark.seal.fill")
                 .font(.caption2)
                 .foregroundStyle(Theme.accent)
-                .frame(width: 16)
+                .accessibilityHidden(true)
 
-            Text(title)
-                .font(.caption.weight(.semibold))
-                .lineLimit(1)
-
-            if library.installedVersion == release.version {
-                Label("Installed", systemImage: "checkmark.circle.fill")
-                    .font(.caption2)
-                    .foregroundStyle(Theme.success)
-                    .lineLimit(1)
-            } else if isLatest {
-                Text("Latest")
-                    .font(.caption2)
-                    .foregroundStyle(Theme.accent)
+            AdaptivePair(spacing: 4) {
+                Text(title)
+                    .font(.caption.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+            } trailing: {
+                if library.installedVersion == release.version {
+                    Label("Installed", systemImage: "checkmark.circle.fill")
+                        .font(.caption2)
+                        .foregroundStyle(Theme.success)
+                } else if isLatest {
+                    Text("Latest")
+                        .font(.caption2)
+                        .foregroundStyle(Theme.accent)
+                }
             }
 
-            Spacer(minLength: 4)
-
-            HStack(spacing: 0) {
+            HStack(spacing: 4) {
                 Button { detailsRelease = release } label: {
                     compactActionIcon(
                         "info.circle",
@@ -369,7 +369,7 @@ struct FirmwareLibraryView: View {
                 Button { requestPreparation(of: release) } label: {
                     compactActionIcon(
                         "arrow.down.to.line.compact",
-                        foreground: .white,
+                        foreground: colorScheme == .dark ? .black : .white,
                         background: Theme.accent)
                 }
                 .buttonStyle(.plain)
@@ -381,7 +381,7 @@ struct FirmwareLibraryView: View {
                 )
             }
         }
-        .frame(minHeight: 31)
+        .frame(minHeight: 44)
         .accessibilityIdentifier("firmware-release-\(release.version)")
     }
 
@@ -393,12 +393,13 @@ struct FirmwareLibraryView: View {
         ZStack {
             Circle()
                 .fill(background)
-                .frame(width: 24, height: 24)
+                .frame(width: 32, height: 32)
             Image(systemName: systemName)
-                .font(.system(size: 10, weight: .semibold))
+                .font(.subheadline.weight(.semibold))
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .foregroundStyle(foreground)
         }
-        .frame(width: 29, height: 29)
+        .frame(width: 44, height: 44)
         .contentShape(Rectangle())
     }
 
