@@ -13,6 +13,24 @@ enum CatalogInstallPolicy {
     }
 }
 
+/// The previous file may still exist after a failed reinstall. Its path is not
+/// evidence that the latest attempt succeeded.
+enum CatalogInstallNotice: Equatable {
+    case failure(String)
+    case protected(String)
+    case disconnected
+    case installed(String)
+
+    static func resolve(
+        failure: String?, protectionReason: String?, isReady: Bool, installedPath: String?
+    ) -> Self? {
+        if let failure { return .failure(failure) }
+        if let protectionReason { return .protected(protectionReason) }
+        guard isReady else { return .disconnected }
+        return installedPath.map(Self.installed)
+    }
+}
+
 @MainActor
 final class CatalogAppDetailViewModel: ObservableObject {
     @Published var detail: CatalogApplication
@@ -20,7 +38,8 @@ final class CatalogAppDetailViewModel: ObservableObject {
     @Published var installedPath: String?
     @Published var busy = false
     @Published var progress: Double?
-    @Published var status: String?
+    @Published var progressTitle: String?
+    @Published var failure: String?
 
     private let client = FlipperCatalogClient.shared
     private let storage = FlipperStorage()
@@ -61,28 +80,27 @@ final class CatalogAppDetailViewModel: ObservableObject {
 
     func install() async {
         guard !busy else { return }
-        if let protectionReason {
-            status = protectionReason
-            return
-        }
+        failure = nil
+        guard protectionReason == nil else { return }
         guard let build = detail.currentVersion.currentBuild else {
-            status = FlipperCatalogClient.CatalogError.noBuildAvailable.errorDescription
+            failure = FlipperCatalogClient.CatalogError.noBuildAvailable.errorDescription
             return
         }
-        busy = true; progress = 0; defer { busy = false; progress = nil }
+        busy = true; progress = 0
+        defer { busy = false; progress = nil; progressTitle = nil }
 
-        status = "Downloading \(detail.currentVersion.name)…"
+        progressTitle = "Downloading \(detail.currentVersion.name)…"
         let data: Data
         do {
             data = try await client.downloadBuild(versionID: detail.currentVersion.id, build)
         } catch {
-            status = "Download failed: \(error.localizedDescription)"
+            failure = "Download failed: \(error.localizedDescription)"
             return
         }
 
         let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
         guard hash == build.fapHash else {
-            status = "Download looked corrupted (hash mismatch) — try again."
+            failure = "Download looked corrupted (hash mismatch) — try again."
             return
         }
 
@@ -93,7 +111,7 @@ final class CatalogAppDetailViewModel: ObservableObject {
             deviceApiMajor: identity["firmware_api_major"].flatMap(Int.init),
             deviceTarget: identity["hardware_target"].flatMap(Int.init))
         guard compatibility.isInstallable else {
-            status = compatibility.reason ?? "Incompatible with the connected firmware."
+            failure = compatibility.reason ?? "Incompatible with the connected firmware."
             return
         }
         let expectedMD5 = Insecure.MD5.hash(data: data).map { String(format: "%02x", $0) }.joined()
@@ -103,7 +121,7 @@ final class CatalogAppDetailViewModel: ObservableObject {
             try await storage.makeDirectory("/ext/apps/\(category)")
             var verified = false
             for attempt in 0..<2 {
-                status = attempt == 0
+                progressTitle = attempt == 0
                     ? "Installing to \(installPath)…"
                     : "Write incomplete — retrying…"
                 try await storage.write(installPath, data: data) { [weak self] sent in
@@ -113,13 +131,12 @@ final class CatalogAppDetailViewModel: ObservableObject {
             }
             if verified {
                 installedPath = installPath
-                status = "Installed ✓ — find it under \(category) on the Flipper."
             } else {
                 try? await storage.delete(installPath)
-                status = "Write didn't verify — check the connection and try again."
+                failure = "Write didn't verify — check the connection and try again."
             }
         } catch {
-            status = "Install failed: \(error.localizedDescription)"
+            failure = "Install failed: \(error.localizedDescription)"
         }
     }
 }
@@ -147,9 +164,10 @@ struct CatalogAppDetailView: View {
             if let source = vm.detail.currentVersion.links?.sourceCode?.uri, let url = URL(string: source) {
                 Link(destination: url) {
                     Label("View source on GitHub", systemImage: "chevron.left.forwardslash.chevron.right")
-                        .font(.caption).frame(maxWidth: .infinity)
+                        .font(.subheadline).frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered)
+                .controlSize(.large)
             }
         }
         .navigationTitle(vm.detail.currentVersion.name)
@@ -180,27 +198,29 @@ struct CatalogAppDetailView: View {
                     Color.clear
                 }
                 .frame(width: 52, height: 52)
+                .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 3) {
                     Text(vm.detail.currentVersion.name).font(.headline)
                     Text(vm.detail.currentVersion.shortDescription)
-                        .font(.caption).foregroundStyle(.secondary).lineLimit(3)
-                    Text("by \(vm.detail.author)").font(.caption2).foregroundStyle(.secondary)
+                        .font(.footnote).foregroundStyle(.secondary)
+                    Text("by \(vm.detail.author)").font(.caption).foregroundStyle(.secondary)
                 }
+                .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
             }
             if let build = vm.detail.currentVersion.currentBuild {
                 Divider().opacity(0.4)
-                HStack {
+                AdaptivePair {
                     Label("Target \(build.sdk.target) · API \(build.sdk.api)", systemImage: "cpu")
-                        .font(.caption2).foregroundStyle(.secondary)
-                    Spacer()
+                } trailing: {
                     Label("\(vm.detail.downloads)", systemImage: "arrow.down.circle")
-                        .font(.caption2).foregroundStyle(.secondary)
+                        .accessibilityLabel("\(vm.detail.downloads) downloads")
                 }
+                .font(.caption).foregroundStyle(.secondary)
             } else {
                 Label("No build is published for this app yet.", systemImage: "exclamationmark.triangle.fill")
-                    .font(.caption2).foregroundStyle(Theme.accent)
+                    .font(.caption).foregroundStyle(Theme.accent)
             }
         }
     }
@@ -238,18 +258,46 @@ struct CatalogAppDetailView: View {
 
     private func markdownText(_ raw: String) -> some View {
         Text((try? AttributedString(markdown: raw)) ?? AttributedString(raw))
-            .font(.caption)
-            .foregroundStyle(.secondary)
+            .font(.subheadline)
+            .foregroundStyle(.primary)
             .fixedSize(horizontal: false, vertical: true)
             .textSelection(.enabled)
     }
 
-    @ViewBuilder private var installBar: some View {
-        VStack(spacing: 6) {
+    @ViewBuilder private func installNotice(_ notice: CatalogInstallNotice) -> some View {
+        switch notice {
+        case .failure(let message):
+            Label(message, systemImage: "exclamationmark.triangle.fill")
+                .foregroundStyle(Theme.danger)
+                .accessibilityLabel("Installation failed. \(message)")
+        case .protected(let reason):
+            Label(reason, systemImage: "lock.shield.fill")
+                .foregroundStyle(Theme.accent)
+                .accessibilityLabel(reason)
+        case .disconnected:
+            Text("Connect to a Flipper to install.").foregroundStyle(.secondary)
+        case .installed(let path):
+            Label("Installed at \(path)", systemImage: "checkmark.seal.fill")
+                .foregroundStyle(Theme.success)
+        }
+    }
+
+    private var installBar: some View {
+        VStack(spacing: 8) {
             if vm.busy {
-                ProgressView(value: vm.progress ?? 0)
-                Text(vm.status ?? "Working…").font(.caption).foregroundStyle(.secondary)
+                UnifiedProgressView(title: vm.progressTitle ?? "Working…", fraction: vm.progress)
             } else {
+                if let notice = CatalogInstallNotice.resolve(
+                    failure: vm.failure, protectionReason: vm.protectionReason,
+                    isReady: ble.state == .ready, installedPath: vm.installedPath
+                ) {
+                    ViewThatFits(in: .vertical) {
+                        installNotice(notice).fixedSize(horizontal: false, vertical: true)
+                        ScrollView { installNotice(notice) }
+                    }
+                    .frame(maxHeight: 100)
+                    .font(.caption)
+                }
                 Button {
                     Task { await vm.install() }
                 } label: {
@@ -258,24 +306,14 @@ struct CatalogAppDetailView: View {
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent).tint(Theme.accent)
+                .controlSize(.large)
                 .disabled(
                     ble.state != .ready || vm.detail.currentVersion.currentBuild == nil ||
                     vm.busy || vm.protectionReason != nil)
-
-                if let reason = vm.protectionReason {
-                    Label(reason, systemImage: "lock.shield.fill")
-                        .font(.caption2).foregroundStyle(Theme.accent)
-                } else if ble.state != .ready {
-                    Text("Connect to a Flipper to install.").font(.caption2).foregroundStyle(.secondary)
-                } else if let installedPath = vm.installedPath {
-                    Label("Installed at \(installedPath)", systemImage: "checkmark.seal.fill")
-                        .font(.caption2).foregroundStyle(Theme.success)
-                } else if let status = vm.status {
-                    Text(status).font(.caption2).foregroundStyle(.secondary)
-                }
             }
         }
-        .padding()
+        .padding(.horizontal, Theme.pagePadding)
+        .padding(.vertical, 10)
         .background(.bar)
     }
 }

@@ -6,10 +6,57 @@ enum AppSort: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
+enum InstalledAppsReadState {
+    case idle, loading, complete, partial, failed
+
+    var showsEmptyResults: Bool { self == .complete }
+
+    func navigationTitle(count: Int) -> String {
+        self == .complete ? "Installed (\(count))" : "Installed"
+    }
+}
+
+/// Both Installed views inspect the same immediate category folders. Never
+/// turn an interrupted or incomplete listing into a definitive zero.
+struct InstalledAppsSnapshot {
+    let files: [FlipperFile]
+    let state: InstalledAppsReadState
+
+    @MainActor
+    static func read(list: (String) async throws -> [FlipperFile]) async throws -> Self {
+        try Task.checkCancellation()
+        let folders: [FlipperFile]
+        do {
+            folders = try await list("/ext/apps")
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            try Task.checkCancellation()
+            return Self(files: [], state: .failed)
+        }
+
+        var files: [FlipperFile] = []
+        var state: InstalledAppsReadState = .complete
+        for folder in folders where folder.isDirectory {
+            try Task.checkCancellation()
+            do {
+                let entries = try await list(folder.path)
+                files += entries.filter { !$0.isDirectory && $0.name.lowercased().hasSuffix(".fap") }
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                state = .partial
+            }
+        }
+        try Task.checkCancellation()
+        return Self(files: files, state: state)
+    }
+}
+
 @MainActor
 final class InstalledAppsViewModel: ObservableObject {
     @Published var apps: [FlipperFile] = []
-    @Published var loading = false
+    @Published private(set) var readState: InstalledAppsReadState = .idle
     @Published var query = ""
     @Published var sort: AppSort = .name
 
@@ -29,14 +76,18 @@ final class InstalledAppsViewModel: ObservableObject {
     }
 
     func load() async {
-        loading = true; defer { loading = false }
-        var all: [FlipperFile] = []
-        let categories = (try? await storage.list("/ext/apps")) ?? []
-        for c in categories where c.isDirectory {
-            let files = (try? await storage.list(c.path)) ?? []
-            all += files.filter { !$0.isDirectory && $0.name.lowercased().hasSuffix(".fap") }
+        guard readState != .loading, !Task.isCancelled else { return }
+        readState = .loading
+        defer { if readState == .loading { readState = .idle } }
+        do {
+            let snapshot = try await InstalledAppsSnapshot.read { try await storage.list($0) }
+            apps = snapshot.files
+            readState = snapshot.state
+        } catch is CancellationError {
+            return
+        } catch {
+            readState = .failed
         }
-        apps = all
     }
 
     var sorted: [FlipperFile] {
@@ -59,7 +110,7 @@ struct InstalledAppsView: View {
         Group {
             if ble.state != .ready {
                 ContentUnavailableView("Not connected", systemImage: "questionmark.app.dashed",
-                    description: Text("Connect to a Flipper on the Device tab."))
+                    description: Text("Connect to a Flipper on the Home tab."))
             } else {
                 List {
                     Section {
@@ -69,30 +120,49 @@ struct InstalledAppsView: View {
                         .pickerStyle(.segmented)
                     }
                     Section {
-                        if vm.loading { ProgressView() }
-                        ForEach(vm.sorted) { f in row(f) }
+                        let matches = vm.sorted
+                        if vm.readState == .loading {
+                            LoadingStateView(title: "Loading installed apps…")
+                        } else if vm.readState == .failed || vm.readState == .partial {
+                            Label(vm.readState == .failed
+                                  ? "Could not read installed apps. Pull down to retry."
+                                  : "Some folders could not be read. Pull down to retry.",
+                                  systemImage: "exclamationmark.triangle")
+                                .font(.footnote)
+                                .fixedSize(horizontal: false, vertical: true)
+                        } else if vm.readState.showsEmptyResults && matches.isEmpty {
+                            if vm.query.isEmpty {
+                                ContentUnavailableView("No installed apps found", systemImage: "square.grid.2x2")
+                            } else {
+                                ContentUnavailableView.search(text: vm.query)
+                            }
+                        }
+                        ForEach(matches) { f in row(f) }
                     }
                 }
                 .searchable(text: $vm.query, prompt: "Search installed apps")
                 .refreshable { await vm.load() }
             }
         }
-        .navigationTitle("Installed (\(vm.apps.count))")
+        .navigationTitle(ble.state == .ready ? vm.readState.navigationTitle(count: vm.apps.count) : "Installed")
         .navigationBarTitleDisplayMode(.inline)
         .task(id: ble.state) { if ble.state == .ready, vm.apps.isEmpty { await vm.load() } }
     }
 
     private func row(_ f: FlipperFile) -> some View {
-        HStack {
-            Image(systemName: "app.badge").foregroundStyle(Theme.success)
-            VStack(alignment: .leading, spacing: 1) {
+        HStack(spacing: 12) {
+            Image(systemName: "app.badge")
+                .foregroundStyle(Theme.success)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
                 Text(f.name.replacingOccurrences(of: ".fap", with: ""))
-                Text(category(f)).font(.caption2).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                let size = ByteCountFormatter.string(fromByteCount: Int64(f.size), countStyle: .file)
+                Text("\(category(f)) · \(size)")
+                    .font(.caption).foregroundStyle(.secondary)
             }
-            Spacer()
-            Text(ByteCountFormatter.string(fromByteCount: Int64(f.size), countStyle: .file))
-                .font(.caption2).foregroundStyle(.secondary)
         }
+        .accessibilityElement(children: .combine)
     }
 
     private func category(_ f: FlipperFile) -> String {

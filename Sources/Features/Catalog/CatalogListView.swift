@@ -21,6 +21,19 @@ final class CatalogListViewModel: ObservableObject {
     @Published var sort: CatalogSort = .recent
     @Published var loading = false
     @Published var errorMessage: String?
+    @Published private(set) var installedRead: InstalledAppsReadState = .idle
+
+    /// The Installed tab already has its catalog on hand. Its controls must
+    /// filter that list, not re-read every device folder on each keystroke.
+    var visibleApps: [CatalogApplication] {
+        guard sort == .installed else { return apps }
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        return apps.filter { app in
+            if let category = selectedCategory, category.id != app.categoryID { return false }
+            return term.isEmpty || app.currentVersion.name.localizedStandardContains(term)
+                || app.alias.localizedStandardContains(term)
+        }
+    }
 
     private let client = FlipperCatalogClient.shared
     private let storage = FlipperStorage()
@@ -41,10 +54,18 @@ final class CatalogListViewModel: ObservableObject {
     func select(_ category: CatalogCategory?) {
         selectedCategory = (selectedCategory == category) ? nil : category
         searchTask?.cancel()
+        guard sort != .installed else { return }
         Task { await reload() }
     }
 
     func selectSort(_ sort: CatalogSort) {
+        if self.sort != sort && (self.sort == .installed || sort == .installed) {
+            generation += 1
+            installedRead = .idle
+            apps = []
+            errorMessage = nil
+            loading = true
+        }
         self.sort = sort
         searchTask?.cancel()
         Task { await reload() }
@@ -53,6 +74,7 @@ final class CatalogListViewModel: ObservableObject {
     /// Debounces keystrokes so we don't fire a request per character.
     func scheduleSearch() {
         searchTask?.cancel()
+        guard sort != .installed else { return }
         searchTask = Task {
             try? await Task.sleep(nanoseconds: 350_000_000)
             guard !Task.isCancelled else { return }
@@ -67,6 +89,7 @@ final class CatalogListViewModel: ObservableObject {
 
         if sort == .installed && FlipperBLE.shared.state != .ready {
             apps = []
+            installedRead = .idle
             errorMessage = "Connect to a Flipper to see installed apps."
             loading = false
             return
@@ -76,7 +99,16 @@ final class CatalogListViewModel: ObservableObject {
             let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
             let result: [CatalogApplication]
             if sort == .installed {
-                result = try await installedApplications()
+                let snapshot = try await InstalledAppsSnapshot.read { try await storage.list($0) }
+                guard thisGeneration == generation else { return }
+                installedRead = snapshot.state
+                if installedRead == .failed {
+                    apps = []
+                    errorMessage = "Could not read installed apps. Pull down to retry."
+                    loading = false
+                    return
+                }
+                result = try await installedApplications(files: snapshot.files)
             } else if trimmed.isEmpty && selectedCategory == nil && sort == .featured {
                 // Featured is a fixed curated list (no query/category params
                 // server-side); any active search or category filter takes
@@ -92,6 +124,9 @@ final class CatalogListViewModel: ObservableObject {
             guard thisGeneration == generation else { return }
             apps = result
             loading = false
+        } catch is CancellationError {
+            guard thisGeneration == generation else { return }
+            loading = false
         } catch {
             guard thisGeneration == generation else { return }
             apps = []
@@ -105,16 +140,8 @@ final class CatalogListViewModel: ObservableObject {
     /// each app's `alias` (the same string the install path is built from). The
     /// catalog only has ~400 apps total, comfortably under the API's 500-item cap,
     /// so one full fetch (rather than one request per installed file) covers it.
-    private func installedApplications() async throws -> [CatalogApplication] {
-        guard FlipperBLE.shared.state == .ready else { return [] }
-        var installedAliases: Set<String> = []
-        let categoryDirs = (try? await storage.list("/ext/apps")) ?? []
-        for dir in categoryDirs where dir.isDirectory {
-            let files = (try? await storage.list(dir.path)) ?? []
-            for f in files where !f.isDirectory && f.name.lowercased().hasSuffix(".fap") {
-                installedAliases.insert((f.name as NSString).deletingPathExtension.lowercased())
-            }
-        }
+    private func installedApplications(files: [FlipperFile]) async throws -> [CatalogApplication] {
+        let installedAliases = Set(files.map { CatalogInstallPolicy.appStem($0.name) })
         guard !installedAliases.isEmpty else { return [] }
         let all = try await client.applications(sortBy: .name, ascending: true, limit: 500)
         return all.filter { installedAliases.contains($0.alias.lowercased()) }
@@ -130,18 +157,30 @@ final class CatalogListViewModel: ObservableObject {
 /// official Flipper mobile app.
 struct CatalogListView: View {
     @EnvironmentObject var ble: FlipperBLE
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @StateObject private var vm = CatalogListViewModel()
+
+    private var sortPicker: some View {
+        Picker("Sort", selection: Binding(
+            get: { vm.sort },
+            set: { vm.selectSort($0) }
+        )) {
+            ForEach(CatalogSort.allCases) { Text($0.rawValue).tag($0) }
+        }
+    }
 
     var body: some View {
         List {
             Section {
-                Picker("Sort", selection: Binding(
-                    get: { vm.sort },
-                    set: { vm.selectSort($0) }
-                )) {
-                    ForEach(CatalogSort.allCases) { Text($0.rawValue).tag($0) }
+                if dynamicTypeSize.isAccessibilitySize {
+                    sortPicker.pickerStyle(.menu)
+                } else {
+                    ViewThatFits(in: .horizontal) {
+                        sortPicker.pickerStyle(.segmented).fixedSize(horizontal: true, vertical: false)
+                        sortPicker.pickerStyle(.menu)
+                    }
+                    .frame(maxWidth: .infinity)
                 }
-                .pickerStyle(.segmented)
 
                 if !vm.categories.isEmpty {
                     ScrollView(.horizontal, showsIndicators: false) {
@@ -157,21 +196,28 @@ struct CatalogListView: View {
             .listRowBackground(Color.clear)
 
             Section {
+                if vm.sort == .installed, vm.installedRead == .partial, !vm.loading, vm.errorMessage == nil {
+                    Label("Some folders could not be read. Pull down to retry.", systemImage: "exclamationmark.triangle")
+                        .font(.footnote)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if vm.loading && vm.apps.isEmpty {
-                    HStack { Spacer(); ProgressView(); Spacer() }
+                    LoadingStateView(title: "Loading apps…")
                 } else if let error = vm.errorMessage {
                     Label(error, systemImage: "exclamationmark.triangle.fill")
-                        .font(.caption).foregroundStyle(Theme.accent)
-                } else if vm.apps.isEmpty {
-                    if vm.sort == .installed {
-                        ContentUnavailableView("Nothing installed", systemImage: "square.grid.2x2",
-                            description: Text("Apps you install from here (or elsewhere) will show up here."))
+                        .font(.subheadline)
+                        .foregroundStyle(.primary)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if vm.visibleApps.isEmpty && (vm.sort != .installed || vm.installedRead.showsEmptyResults) {
+                    if vm.sort == .installed && vm.apps.isEmpty {
+                        ContentUnavailableView("No catalog matches", systemImage: "square.grid.2x2",
+                            description: Text("No installed apps could be matched to this catalog."))
                     } else {
                         ContentUnavailableView("No apps found", systemImage: "square.grid.2x2",
                             description: Text("Try a different search or category."))
                     }
                 } else {
-                    ForEach(vm.apps) { app in
+                    ForEach(vm.visibleApps) { app in
                         NavigationLink {
                             CatalogAppDetailView(app: app, category: vm.category(for: app))
                         } label: {
@@ -200,19 +246,30 @@ struct CatalogListView: View {
     }
 
     private func categoryChip(_ category: CatalogCategory) -> some View {
-        Button { vm.select(category) } label: {
+        let selected = vm.selectedCategory == category
+        return Button { vm.select(category) } label: {
             HStack(spacing: 6) {
-                Circle().fill(category.tint).frame(width: 8, height: 8)
-                Text(category.name).font(.caption).fontWeight(.medium)
-                Text("\(category.applications)").font(.caption2).foregroundStyle(.secondary)
+                if selected {
+                    Image(systemName: "checkmark").font(.caption.weight(.bold))
+                } else {
+                    Circle().fill(category.tint).frame(width: 8, height: 8)
+                }
+                Text(category.name).font(.subheadline.weight(.medium))
+                Text("\(category.applications)").font(.caption).foregroundStyle(.secondary)
             }
-            .padding(.horizontal, 12).padding(.vertical, 7)
+            .padding(.horizontal, 12).padding(.vertical, 8)
             .background(
-                (vm.selectedCategory == category ? category.tint.opacity(0.22) : Color(.tertiarySystemFill)),
+                (selected ? category.tint.opacity(0.16) : Color(.tertiarySystemFill)),
                 in: Capsule())
-            .overlay(Capsule().strokeBorder(category.tint.opacity(vm.selectedCategory == category ? 0.5 : 0), lineWidth: 1))
+            .overlay(Capsule().strokeBorder(category.tint.opacity(selected ? 0.5 : 0), lineWidth: 1))
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(category.name)
+        .accessibilityValue("\(category.applications) apps")
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityHint(selected ? "Clears this category filter" : "Filters apps by category")
     }
 
     private func appRow(_ app: CatalogApplication) -> some View {
@@ -230,18 +287,24 @@ struct CatalogListView: View {
                 Color.clear
             }
             .frame(width: 40, height: 40)
+            .accessibilityHidden(true)
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(app.currentVersion.name).font(.subheadline).fontWeight(.medium).lineLimit(1)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(app.currentVersion.name).font(.subheadline.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
                 Text(app.currentVersion.shortDescription)
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                    .font(.footnote).foregroundStyle(.secondary)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 3)
                 HStack(spacing: 6) {
                     if let cat = vm.category(for: app) {
                         Circle().fill(cat.tint).frame(width: 6, height: 6)
-                        Text(cat.name).font(.caption2).foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
+                        Text("\(cat.name) · v\(app.currentVersion.version)")
+                    } else {
+                        Text("v\(app.currentVersion.version)")
                     }
-                    Text("· v\(app.currentVersion.version)").font(.caption2).foregroundStyle(.secondary)
                 }
+                .font(.caption).foregroundStyle(.secondary)
             }
         }
         .padding(.vertical, 2)

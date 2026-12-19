@@ -290,12 +290,14 @@ struct FilesView: View {
                         } label: {
                             Image(systemName: "folder")
                         }
+                        .accessibilityLabel("Move selected items")
                         .disabled(selectedPaths.isEmpty || vm.moving)
                         Button(role: .destructive) {
                             deleteSelection = true
                         } label: {
                             Image(systemName: "trash")
                         }
+                        .accessibilityLabel("Delete selected items")
                         .disabled(selectedPaths.isEmpty || vm.moving)
                     }
                     Menu {
@@ -325,6 +327,7 @@ struct FilesView: View {
                         } label: { Label("Clean macOS junk (._*, .DS_Store)", systemImage: "trash.slash") }
                         .disabled(!canBrowse)
                     } label: { Image(systemName: "ellipsis.circle") }
+                    .accessibilityLabel("File actions")
                     .disabled(vm.cleaning || selecting)
                 }
             }
@@ -432,28 +435,20 @@ struct FilesView: View {
     private var fileList: some View {
         List {
             Section {
-                HStack(spacing: 12) {
+                FolderLocation(path: vm.path, channel: vm.channel) {
                     Button { Task { await vm.load("/ext") } } label: {
                         Image(systemName: "house.fill")
+                            .frame(minWidth: 44, minHeight: 44)
                     }
+                    .accessibilityLabel("Go to SD root")
                     .disabled(vm.path == "/ext")
                     Button { Task { await vm.up() } } label: {
                         Image(systemName: "chevron.backward")
+                            .frame(minWidth: 44, minHeight: 44)
                     }
+                    .accessibilityLabel("Go to parent folder")
                     .disabled(vm.path == (vm.channel == .usb ? "/ext" : "/"))
-                    Divider().frame(height: 18)
-                    Image(systemName: "externaldrive").foregroundStyle(.secondary)
-                    Text(vm.path).font(.system(.footnote, design: .monospaced))
-                        .lineLimit(1).truncationMode(.head)
-                    Spacer()
-                    StatusPill(
-                        text: vm.channel.label,
-                        color: vm.channel == .usb ? Theme.info : .secondary,
-                        systemImage: vm.channel.systemImage
-                    )
                 }
-                .buttonStyle(.borderless)
-                .tint(Theme.accent)
             }
             if transfer.usbInterrupted {
                 Section {
@@ -477,11 +472,11 @@ struct FilesView: View {
             }
             if vm.channel == .ble {
                 Section {
-                    HStack(spacing: 12) {
+                    AdaptivePair {
                         Label("Files BLE", systemImage: "bluetooth")
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                        Spacer()
+                    } trailing: {
                         Button {
                             activateSavedUSBOrPick()
                         } label: {
@@ -524,19 +519,23 @@ struct FilesView: View {
             }
             if selecting {
                 Section {
-                    HStack(spacing: 12) {
+                    AdaptivePair {
                         Text("\(selectedPaths.count) selected")
-                            .font(.caption)
+                            .font(.subheadline)
                             .foregroundStyle(.secondary)
-                        Spacer()
-                        Button("All") {
-                            selectedPaths = Set(vm.entries.map(\.path))
+                    } trailing: {
+                        HStack(spacing: 16) {
+                            Button("All") {
+                                selectedPaths = Set(vm.entries.map(\.path))
+                            }
+                            .accessibilityLabel("Select all items")
+                            .disabled(vm.entries.isEmpty)
+                            Button("Clear") {
+                                selectedPaths.removeAll()
+                            }
+                            .accessibilityLabel("Clear selection")
+                            .disabled(selectedPaths.isEmpty)
                         }
-                        .disabled(vm.entries.isEmpty)
-                        Button("Clear") {
-                            selectedPaths.removeAll()
-                        }
-                        .disabled(selectedPaths.isEmpty)
                     }
                     .buttonStyle(.borderless)
                 }
@@ -546,7 +545,7 @@ struct FilesView: View {
             }
             Section {
                 if vm.loading {
-                    HStack { Spacer(); ProgressView(); Spacer() }
+                    LoadingStateView(title: "Loading folder…", compact: true)
                 } else if vm.entries.isEmpty {
                     Text("Empty folder").font(.caption).foregroundStyle(.secondary)
                 }
@@ -572,13 +571,22 @@ struct FilesView: View {
             }
             Image(systemName: f.isDirectory ? "folder.fill" : icon(for: f.name))
                 .foregroundStyle(f.isDirectory ? Theme.accent : .secondary)
-            Text(f.name)
-            Spacer()
-            if !f.isDirectory {
-                Text(byteString(f.size)).font(.caption2).foregroundStyle(.secondary)
+            AdaptivePair(spacing: 4) {
+                Text(f.name).fixedSize(horizontal: false, vertical: true)
+            } trailing: {
+                if !f.isDirectory {
+                    Text(byteString(f.size)).font(.caption).foregroundStyle(.secondary)
+                }
             }
         }
         .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(f.name)
+        .accessibilityValue(f.isDirectory ? "Folder" : byteString(f.size))
+        .accessibilityAddTraits(selecting || f.isDirectory || FilesView.isPlainTextFile(f.name) ? .isButton : [])
+        .accessibilityHint(!selecting && !f.isDirectory && FilesView.isPlainTextFile(f.name)
+                           ? "Opens the text editor" : "")
+        .accessibilityAddTraits(selecting && selectedPaths.contains(f.path) ? .isSelected : [])
         .onTapGesture {
             if selecting {
                 toggleSelection(f)
@@ -670,7 +678,8 @@ struct FilesView: View {
                 ProgressView().scaleEffect(0.8)
                 Text("Uploading via \(up.channel.label) \(up.filesDone)/\(up.filesTotal)").font(.caption)
             }
-            Text(up.currentFile).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+            Text(up.currentFile).font(.caption).foregroundStyle(.secondary)
+                .lineLimit(2).truncationMode(.middle)
             if up.bytesTotal > 0 {
                 ProgressView(value: Double(up.bytesDone), total: Double(up.bytesTotal))
             }
@@ -695,6 +704,32 @@ struct FilesView: View {
     }
 }
 
+private struct FolderLocation<Actions: View>: View {
+    let path: String
+    let channel: TransferChannel
+    @ViewBuilder var actions: Actions
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            AdaptivePair(spacing: 4) {
+                HStack(spacing: 8) { actions }
+                    .buttonStyle(.borderless)
+                    .tint(Theme.accent)
+            } trailing: {
+                StatusPill(
+                    text: channel.label,
+                    color: channel == .usb ? Theme.info : .secondary,
+                    systemImage: channel.systemImage
+                )
+            }
+            Text(path)
+                .font(.system(.footnote, design: .monospaced))
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityLabel("Current folder: \(path)")
+        }
+    }
+}
+
 /// Destination-folder browser for "Move to…". Lists subfolders, lets you navigate
 /// in/up, and confirm the current folder as the move destination.
 struct FolderPickerView: View {
@@ -710,18 +745,13 @@ struct FolderPickerView: View {
         NavigationStack {
             List {
                 Section {
-                    HStack {
-                        Image(systemName: "externaldrive")
-                        Text(path).font(.system(.footnote, design: .monospaced)).lineLimit(1)
-                        Spacer()
+                    FolderLocation(path: path, channel: storage.channel) {
                         if path != (storage.channel == .usb ? "/ext" : "/") {
-                            Button { Task { await up() } } label: { Image(systemName: "arrow.up.left") }
+                            Button { Task { await up() } } label: {
+                                Image(systemName: "arrow.up.left").frame(minWidth: 44, minHeight: 44)
+                            }
+                            .accessibilityLabel("Go to parent folder")
                         }
-                        StatusPill(
-                            text: storage.channel.label,
-                            color: storage.channel == .usb ? Theme.info : .secondary,
-                            systemImage: storage.channel.systemImage
-                        )
                     }
                 }
                 Section("Folders") {

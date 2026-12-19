@@ -40,6 +40,7 @@ struct FileEditorView: View {
                         description: Text("This file isn't valid UTF-8 text, so it can't be edited here."))
                 } else {
                     TextEditor(text: $text)
+                        .accessibilityLabel("Contents of \(file.name)")
                         .font(.system(.callout, design: .monospaced))
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
@@ -60,10 +61,18 @@ struct FileEditorView: View {
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: 4) {
                     Label("Editing via \(storage.channel.label)", systemImage: storage.channel.systemImage)
-                        .font(.caption2)
+                        .font(.caption)
                         .foregroundStyle(storage.channel == .usb ? Theme.info : .secondary)
                     if let e = error {
-                        Text(e).font(.caption).foregroundStyle(Theme.danger)
+                        let message = Label(e, systemImage: "exclamationmark.triangle.fill")
+                            .font(.footnote)
+                            .foregroundStyle(Theme.danger)
+                            .accessibilityLabel("Error: \(e)")
+                        ViewThatFits(in: .vertical) {
+                            message.fixedSize(horizontal: false, vertical: true)
+                            ScrollView { message }
+                        }
+                        .frame(maxHeight: 100)
                     }
                 }
                 .frame(maxWidth: .infinity)
