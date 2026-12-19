@@ -19,13 +19,21 @@
         "https://raw.githubusercontent.com/squazaryu/TumoCompanion/main/screenshots/settings.png",
         "https://raw.githubusercontent.com/squazaryu/TumoCompanion/main/screenshots/onboarding.png"
       ],
-      "version": "1.13.5",
-      "versionDate": "2026-12-14",
-      "versionDescription": "# TumoCompanion 1.13.5\n\n## Transfer tuning\n\n- Added **Settings \u2192 Connectivity \u2192 Transfer \u2192 RPC chunk size**, selectable from **4\u20138 KiB**.\n- The value is persisted and used for every Storage write, including Community app installs and firmware staging.\n- Default remains **4 KiB**.\n- The effective ceiling is the Flipper firmware RPC buffer. Use **8 KiB only after flashing a firmware build with an 8 KiB `RPC_BUFFER_SIZE`**; older firmware clamps the effective window back to its advertised credit.\n\n## Firmware companion build\n\n- The matching `t-dev-012-010` firmware test build uses `RPC_BUFFER_SIZE = 8192` and advertises that larger credit window over BLE.\n- Hardware speed measurement is still required before publishing a stable firmware release.\n\nNo catalog, FAP format or on-device file layout changed.",
-      "downloadURL": "https://github.com/squazaryu/TumoCompanion/releases/download/v1.13.5/TumoCompanion-unsigned.ipa",
-      "size": 26734950,
+      "version": "1.13.6",
+      "versionDate": "2026-12-20",
+      "versionDescription": "# TumoCompanion 1.13.6 (298)\n\n## Home and navigation\n\n- Home fits the available space without scrolling. Landscape moves Sources beside the console. On smaller screens, secondary captions give way to quick actions. The Tools button has its own space above the tab bar.\n- Use the top-left control to refresh the connection or choose a nearby Flipper. Bluetooth permissions and a switched-off radio have separate explanations.\n- Settings groups the same seven destinations. Onboarding now points to the current Home and Tools controls.\n\n## Everyday use\n\n- Apps Market filters installed matches by name and category. A previous install path no longer hides a failed reinstall.\n- Files and Backup distinguish a failed or incomplete read from an empty list. Deleting a local backup asks for confirmation.\n- Relay shows an estimate, not a live reading. Its Sber ID field explains the expected format and a rejected ID no longer fills Activity with a server response.\n- Update screens have larger, separate touch targets and clearer labels. A path kept for review is not an instruction to delete it. Duplicate path/reason pairs are shown once.\n- Larger text reflows in the gallery, settings, cards and confirmations. VoiceOver reads progress and Dynamic Island states.\n\n## Installation\n\nRefresh the existing TumoCompanion source in Feather, select **1.13.6 (298)** and sign with your own certificate. No firmware, FW Packages update, reset or data migration is required. No transfer settings or on-device file formats changed.",
+      "downloadURL": "https://github.com/squazaryu/TumoCompanion/releases/download/v1.13.6/TumoCompanion-unsigned.ipa",
+      "size": 26943136,
       "minOSVersion": "17.0",
       "versions": [
+        {
+          "version": "1.13.6",
+          "date": "2026-12-20",
+          "localizedDescription": "# TumoCompanion 1.13.6 (298)\n\n## Home and navigation\n\n- Home fits the available space without scrolling. Landscape moves Sources beside the console. On smaller screens, secondary captions give way to quick actions. The Tools button has its own space above the tab bar.\n- Use the top-left control to refresh the connection or choose a nearby Flipper. Bluetooth permissions and a switched-off radio have separate explanations.\n- Settings groups the same seven destinations. Onboarding now points to the current Home and Tools controls.\n\n## Everyday use\n\n- Apps Market filters installed matches by name and category. A previous install path no longer hides a failed reinstall.\n- Files and Backup distinguish a failed or incomplete read from an empty list. Deleting a local backup asks for confirmation.\n- Relay shows an estimate, not a live reading. Its Sber ID field explains the expected format and a rejected ID no longer fills Activity with a server response.\n- Update screens have larger, separate touch targets and clearer labels. A path kept for review is not an instruction to delete it. Duplicate path/reason pairs are shown once.\n- Larger text reflows in the gallery, settings, cards and confirmations. VoiceOver reads progress and Dynamic Island states.\n\n## Installation\n\nRefresh the existing TumoCompanion source in Feather, select **1.13.6 (298)** and sign with your own certificate. No firmware, FW Packages update, reset or data migration is required. No transfer settings or on-device file formats changed.",
+          "downloadURL": "https://github.com/squazaryu/TumoCompanion/releases/download/v1.13.6/TumoCompanion-unsigned.ipa",
+          "size": 26943136,
+          "minOSVersion": "17.0"
+        },
         {
           "version": "1.13.5",
           "date": "2026-12-14",
