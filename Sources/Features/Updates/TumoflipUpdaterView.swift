@@ -16,6 +16,8 @@ struct TumoflipUpdaterView: View {
     @State private var pendingCleanupCount: Int?
     @State private var showHelp = false
     @State private var packageDrawerExpanded = false
+    @State private var viewportHeight: CGFloat = 640
+    @State private var measuredActions: CGFloat = 52
 
     private let groupLabels: [(key: String, title: String, icon: String)] = [
         ("base", "Base", "shippingbox.fill"),
@@ -36,19 +38,25 @@ struct TumoflipUpdaterView: View {
                             text: transfer.activeChannel.label,
                             color: transfer.activeChannel == .usb ? Theme.info : .secondary,
                             systemImage: transfer.activeChannel.systemImage))) {
-                statusRow
+                if transactionActive { keepAwakeNote } else { statusRow }
                 syncCatalogRow
                 verifyRow
             }
 
             packageOverviewCard
-            actionBar
-
-            // The folder tab is fixed above the app tab bar, matching Home
-            // → Tools. Reserve only its collapsed height in the page flow.
-            Color.clear.frame(height: BottomFolderMetrics.reservedHeight(for: dynamicTypeSize))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: 0) {
+                pinnedActions
+                if updater.manifest != nil {
+                    Color.clear.frame(height: BottomFolderMetrics.reservedHeight(for: dynamicTypeSize))
+                }
+            }
+            .background(Color(uiColor: .systemGroupedBackground))
+            .accessibilityHidden(packageDrawerExpanded)
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewportHeight = $0 }
         .overlay(alignment: .bottom) {
             if updater.manifest != nil {
                 BottomFolderDrawer(
@@ -615,11 +623,35 @@ struct TumoflipUpdaterView: View {
         return .connectionRequired(transfer.activeChannel)
     }
 
+    private var transactionActive: Bool {
+        switch updater.phase {
+        case .downloading, .installing, .cleaning: return true
+        default: return false
+        }
+    }
+
+    private var pinnedActions: some View {
+        // Keep the commands outside the overview's scroll view. In a short
+        // landscape window or with very large type, an unusually long notice
+        // can scroll inside its own bounded space without covering Details.
+        let limit = max(96, floor(viewportHeight * 0.46))
+        return ScrollView {
+            actionBar
+                .padding(.horizontal, Theme.pagePadding)
+                .frame(maxWidth: .infinity)
+                .fixedSize(horizontal: false, vertical: true)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { measuredActions = ceil($0) }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(height: min(max(1, measuredActions), limit))
+    }
+
     private var actionBar: some View {
         VStack(spacing: 7) {
+            if transactionActive { statusRow }
             FWPackagesActionBar(
                 phase: updater.phase,
-                installCount: installActionCount,
+                installCount: pendingCleanupCount == nil ? installActionCount : 0,
                 cleanupCount: pendingCleanupCount == nil ? updater.cleanupFileCount : 0,
                 // install() repeats the complete identity/API/target gate before any SD
                 // mutation. A failed proactive check must not deadlock a connected user.
@@ -675,7 +707,6 @@ struct TumoflipUpdaterView: View {
             VStack(alignment: .leading, spacing: 4) {
                 progress("Downloading package archive…")
                     .accessibilityIdentifier("fw-packages-progress")
-                keepAwakeNote
             }
         case .installing(let done, let total, let file):
             VStack(alignment: .leading, spacing: 6) {
@@ -686,7 +717,6 @@ struct TumoflipUpdaterView: View {
                     tint: Theme.accent
                 )
                 .accessibilityIdentifier("fw-packages-progress")
-                keepAwakeNote
             }
         case .cleaning(let done, let total, let file):
             VStack(alignment: .leading, spacing: 6) {
@@ -697,7 +727,6 @@ struct TumoflipUpdaterView: View {
                     tint: Theme.warning
                 )
                 .accessibilityIdentifier("fw-packages-progress")
-                keepAwakeNote
             }
         case .done(let m):
             Label(m, systemImage: "checkmark.circle.fill").foregroundStyle(Theme.success)

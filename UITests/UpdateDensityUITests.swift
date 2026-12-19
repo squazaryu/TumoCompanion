@@ -31,6 +31,16 @@ final class UpdateDensityUITests: XCTestCase {
         let drawer = app.buttons["fw-packages-details-drawer-toggle"].frame
         XCTAssertGreaterThanOrEqual(drawer.minY - actions.maxY, 4)
         XCTAssertLessThanOrEqual(drawer.minY - actions.maxY, 32, "The action bar must sit next to the folder tab")
+        app.buttons["fw-packages-cleanup-action"].tap()
+        let cancel = app.buttons["Cancel FW Packages cleanup"]
+        let confirm = app.buttons["Confirm FW Packages cleanup"]
+        XCTAssertTrue(cancel.waitForExistence(timeout: 3))
+        XCTAssertFalse(app.buttons["fw-packages-install-action"].exists)
+        checkPair(cancel, confirm, in: app)
+        XCTAssertLessThanOrEqual(confirm.frame.maxY, drawer.minY)
+        cancel.tap()
+        XCTAssertTrue(app.buttons["fw-packages-install-action"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["fw-packages-cleanup-action"].isHittable)
     }
 
     func testPackageGroupSelectionAndExpansionAreDistinct() {

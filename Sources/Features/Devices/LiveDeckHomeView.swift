@@ -31,6 +31,23 @@ struct HomeConnectionGuidance {
     }
 }
 
+/// Stopping discovery intentionally preserves the last results. Keep the
+/// manual refresh reachable from that same menu until a new scan starts.
+enum HomeDiscoveryControls: Equatable {
+    case none
+    case nearby(refresh: Bool)
+    case refresh
+
+    init(state: FlipperConnectionState, hasResults: Bool) {
+        switch state {
+        case .disconnected: self = hasResults ? .nearby(refresh: true) : .refresh
+        case .scanning, .connecting: self = hasResults ? .nearby(refresh: false) : .none
+        case .connected, .ready: self = .refresh
+        case .poweredOff, .unauthorized: self = .none
+        }
+    }
+}
+
 /// Compact Home dashboard for the connected Flipper.
 ///
 /// Children observe their own frame and update streams. A new mirrored frame
@@ -80,6 +97,15 @@ struct LiveDeckHomeView: View {
 
     private var guidance: HomeConnectionGuidance? {
         automationPreview ? nil : HomeConnectionGuidance(ble.state)
+    }
+
+    private func refresh() {
+        guard !refreshing else { return }
+        refreshing = true
+        Task {
+            defer { refreshing = false }
+            await refreshAction()
+        }
     }
 
     var body: some View {
@@ -144,21 +170,19 @@ struct LiveDeckHomeView: View {
                     }
                     .accessibilityLabel(guidance.title)
                     .accessibilityHint("Shows instructions for reconnecting")
-                } else if ble.state != .ready && !ble.discovered.isEmpty {
-                    NearbyFlipperMenu()
-                } else if ble.state != .scanning && ble.state != .connecting {
-                    Button {
-                        guard !refreshing else { return }
-                        refreshing = true
-                        Task {
-                            defer { refreshing = false }
-                            await refreshAction()
+                } else {
+                    switch HomeDiscoveryControls(state: ble.state, hasResults: !ble.discovered.isEmpty) {
+                    case .nearby(let allowRefresh):
+                        NearbyFlipperMenu(onRefresh: allowRefresh && !refreshing ? refresh : nil)
+                    case .refresh:
+                        Button(action: refresh) {
+                            Image(systemName: "arrow.clockwise")
                         }
-                    } label: {
-                        Image(systemName: "arrow.clockwise")
+                        .disabled(refreshing)
+                        .accessibilityLabel("Refresh connection")
+                    case .none:
+                        EmptyView()
                     }
-                    .disabled(refreshing)
-                    .accessibilityLabel("Refresh connection")
                 }
             }
         }
@@ -513,6 +537,7 @@ private struct LiveDeckConsoleActionList: View {
 /// off the dashboard. The system menu identifies same-name devices too.
 private struct NearbyFlipperMenu: View {
     @EnvironmentObject private var ble: FlipperBLE
+    let onRefresh: (() -> Void)?
 
     var body: some View {
         Menu {
@@ -521,6 +546,10 @@ private struct NearbyFlipperMenu: View {
                     Text(flipper.name)
                     Text("\(flipper.id.uuidString.prefix(8)) · \(flipper.rssi) dBm")
                 }
+            }
+            if let onRefresh {
+                Divider()
+                Button("Refresh connection", systemImage: "arrow.clockwise", action: onRefresh)
             }
         } label: {
             Label("Nearby (\(ble.discovered.count))", systemImage: "wave.3.right")
