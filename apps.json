@@ -19,13 +19,21 @@
         "https://raw.githubusercontent.com/squazaryu/TumoCompanion/main/screenshots/settings.png",
         "https://raw.githubusercontent.com/squazaryu/TumoCompanion/main/screenshots/onboarding.png"
       ],
-      "version": "1.13.7",
+      "version": "1.13.8",
       "versionDate": "2026-12-20",
-      "versionDescription": "# TumoCompanion 1.13.7 (299)\n\n## Compatibility change\n\n**Requires iOS 27.0 or later**, including Live Activities. For iOS 17\u201326, stay on\n**1.13.6 (298)** in the same Feather source. The bundle identifier is unchanged.\n\n## Pocket Home\n\n- The device name, connection status and preview now share a compact header. The screen stays aligned with Info, Files, Apps and Backup. Use the connection menu to disconnect.\n- Quick Access comes first. All ten tools have pixel artwork; keep up to six on Home and use **Tools** beside the heading for the rest.\n- Open any of the four update sources directly or tap **Updates** for the overview. Routine labels are quieter; progress and items needing attention still appear.\n- Home fits without scrolling and switches to two columns in landscape.\n\n## App icons\n\n**Dolphin** is the new primary icon. Select **Tide** in **Settings \u2192 Personalization \u2192 App icon** for the tail monogram. Both have light and dark appearances. Explicitly selected Classic and Clear alternatives retain their original identifiers.\n\nRefresh the existing TumoCompanion source in Feather and sign the IPA with your certificate. No firmware or FW Packages update, data migration or reset is required.",
-      "downloadURL": "https://github.com/squazaryu/TumoCompanion/releases/download/v1.13.7/TumoCompanion-unsigned.ipa",
-      "size": 26667043,
+      "versionDescription": "# TumoCompanion 1.13.8 (300)\n\n## Classic Home\n\n- Restores the 1.13.6 layout: Flipper Console, Sources, Quick Access and the separate Tools button. Home still fits without scrolling.\n- Keeps the iOS 27 background update fixes, existing preferences and saved shortcuts.\n\n## App icons\n\n- Keeps Dolphin and Tide in **Settings \u2192 Personalization \u2192 App icon**, along with all four legacy alternatives.\n- Checks the installed icon list, confirms the selection with iOS and rechecks it on return. A delayed response no longer immediately produces an error. If the icon stays unchanged, the checkmark stays on the actual selection.\n- If the installed copy is missing its alternate icons, sign the original IPA without a custom icon override.\n\nRequires **iOS 27.0 or later**. Refresh the existing Feather source and sign with your certificate. No firmware, FW Packages, reset or data migration is needed. For iOS 17\u201326, keep 1.13.6 (298).",
+      "downloadURL": "https://github.com/squazaryu/TumoCompanion/releases/download/v1.13.8/TumoCompanion-unsigned.ipa",
+      "size": 26696400,
       "minOSVersion": "27.0",
       "versions": [
+        {
+          "version": "1.13.8",
+          "date": "2026-12-20",
+          "localizedDescription": "# TumoCompanion 1.13.8 (300)\n\n## Classic Home\n\n- Restores the 1.13.6 layout: Flipper Console, Sources, Quick Access and the separate Tools button. Home still fits without scrolling.\n- Keeps the iOS 27 background update fixes, existing preferences and saved shortcuts.\n\n## App icons\n\n- Keeps Dolphin and Tide in **Settings \u2192 Personalization \u2192 App icon**, along with all four legacy alternatives.\n- Checks the installed icon list, confirms the selection with iOS and rechecks it on return. A delayed response no longer immediately produces an error. If the icon stays unchanged, the checkmark stays on the actual selection.\n- If the installed copy is missing its alternate icons, sign the original IPA without a custom icon override.\n\nRequires **iOS 27.0 or later**. Refresh the existing Feather source and sign with your certificate. No firmware, FW Packages, reset or data migration is needed. For iOS 17\u201326, keep 1.13.6 (298).",
+          "downloadURL": "https://github.com/squazaryu/TumoCompanion/releases/download/v1.13.8/TumoCompanion-unsigned.ipa",
+          "size": 26696400,
+          "minOSVersion": "27.0"
+        },
         {
           "version": "1.13.7",
           "date": "2026-12-20",
