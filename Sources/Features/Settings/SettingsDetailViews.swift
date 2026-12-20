@@ -17,6 +17,7 @@ struct ConnectivitySettingsView: View {
                     Label("Keep bridge alive in background", systemImage: "bolt.horizontal.circle")
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                .toggleStyle(RowSwitchStyle())
                 .frame(minHeight: 44)
                 .tint(Theme.accent)
                 Text("Allows Bluetooth events and reconnection while backgrounded. iOS can still suspend or terminate the app; force-quitting prevents automatic recovery. Channel checks run only in the foreground and yield to transfers.")
@@ -55,7 +56,8 @@ struct ConnectivitySettingsView: View {
                     Label("Forget saved Flipper and scan", systemImage: "trash")
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
-                        .frame(minHeight: 44)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
                 }
                 .accessibilityIdentifier("ble-forget-saved-flipper")
                 Text("Clears the last Flipper identifier used for automatic reconnection and starts a fresh scan. Use this after resetting the Flipper's Bluetooth keys, replacing the device, or if the app keeps reconnecting to a stale link.")
@@ -78,6 +80,7 @@ struct ConnectivitySettingsView: View {
                 Toggle(isOn: $deviceServices.locationEnabled) {
                     serviceRow(title: "Share iPhone location", systemImage: "location.fill", status: deviceServices.locationState)
                 }
+                .toggleStyle(RowSwitchStyle())
                 .tint(Theme.accent)
                 .accessibilityIdentifier("device-services-location")
                 Text("Lets a connected Flipper request one GPS fix. Background requests require Always Location and stop after every reply.")
@@ -88,6 +91,7 @@ struct ConnectivitySettingsView: View {
                 Toggle(isOn: $deviceServices.networkEnabled) {
                     serviceRow(title: "Allow safe HTTPS", systemImage: "network", status: deviceServices.networkState)
                 }
+                .toggleStyle(RowSwitchStyle())
                 .tint(Theme.accent)
                 .accessibilityIdentifier("device-services-network")
                 Text("Allows bounded Weather, Place, Release and diagnostic HTTPS requests. Raw sockets, redirects and Flipper-supplied hosts stay blocked.")
@@ -108,7 +112,8 @@ struct ConnectivitySettingsView: View {
                 NavigationLink { FieldServicesView() } label: {
                     Label("Field Services settings", systemImage: "location.viewfinder")
                         .multilineTextAlignment(.leading)
-                        .frame(minHeight: 44)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
                 }
                 .accessibilityIdentifier("field-services-settings-link")
             }
@@ -122,6 +127,7 @@ struct ConnectivitySettingsView: View {
                     Label("Claude Buddy passthrough", systemImage: "bell.badge")
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                .toggleStyle(RowSwitchStyle())
                 .frame(minHeight: 44)
                 .tint(Theme.accent)
                 if buddy.enabled {
@@ -252,7 +258,8 @@ struct AboutSettingsView: View {
                 Divider().opacity(0.4)
                 Button { settings.onboardingDone = false } label: {
                     Label("Show intro again", systemImage: "questionmark.circle")
-                        .frame(minHeight: 44)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
                 }
                 Text("App Bridge negotiates automatically on connect: v2 (FAB2) when supported, otherwise v1 (FAB1).")
                     .settingsDescription()

@@ -37,9 +37,15 @@ struct PortableObjectEditorView: View {
           .words
         )
         .accessibilityIdentifier("field-object-name")
+        .tapToFocusField(inList: true)
         TextField("Notes", text: $card.notes, axis: .vertical).lineLimit(2...4)
+          .tapToFocusField(inList: true)
         TextField("Tags", text: $card.tags)
+          .accessibilityIdentifier("field-object-tags")
+          .tapToFocusField(inList: true)
         TextField("Last checked · manual text", text: $card.checkedAt)
+          .accessibilityIdentifier("field-object-checked")
+          .tapToFocusField(inList: true)
         Text(
           "Native limits: name 24 ASCII characters, notes 127 UTF-8 bytes, tags 63, checked text 23. Editing text is not a passed field test."
         )
@@ -49,13 +55,20 @@ struct PortableObjectEditorView: View {
         ForEach($card.links) { link in
           VStack(alignment: .leading, spacing: 8) {
             TextField("Action label", text: link.label)
+              .accessibilityIdentifier("field-object-action-label")
+              .tapToFocusField()
             Text(link.wrappedValue.path).font(.system(.caption, design: .monospaced)).textSelection(
               .enabled)
-            Button("Remove from new package", role: .destructive) {
+            Button(role: .destructive) {
               let path = link.wrappedValue.path
               card.links.removeAll { $0.path == path }
               payloads[path] = nil
+            } label: {
+              Text("Remove from new package")
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.borderless)
           }
         }
         Button("Add recording from Flipper") { picker = true }.disabled(

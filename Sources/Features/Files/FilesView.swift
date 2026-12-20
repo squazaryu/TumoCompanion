@@ -519,25 +519,12 @@ struct FilesView: View {
             }
             if selecting {
                 Section {
-                    AdaptivePair {
-                        Text("\(selectedPaths.count) selected")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    } trailing: {
-                        HStack(spacing: 16) {
-                            Button("All") {
-                                selectedPaths = Set(vm.entries.map(\.path))
-                            }
-                            .accessibilityLabel("Select all items")
-                            .disabled(vm.entries.isEmpty)
-                            Button("Clear") {
-                                selectedPaths.removeAll()
-                            }
-                            .accessibilityLabel("Clear selection")
-                            .disabled(selectedPaths.isEmpty)
-                        }
-                    }
-                    .buttonStyle(.borderless)
+                    FileSelectionRow(
+                        count: selectedPaths.count,
+                        isEmpty: vm.entries.isEmpty,
+                        selectAll: { selectedPaths = Set(vm.entries.map(\.path)) },
+                        clear: { selectedPaths.removeAll() }
+                    )
                 }
             }
             if let err = vm.error {
@@ -730,6 +717,93 @@ private struct FolderLocation<Actions: View>: View {
     }
 }
 
+private struct FileSelectionRow: View {
+    let count: Int
+    let isEmpty: Bool
+    let selectAll: () -> Void
+    let clear: () -> Void
+
+    var body: some View {
+        AdaptivePair {
+            Text("\(count) selected")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+        } trailing: {
+            HStack(spacing: 16) {
+                Button(action: selectAll) {
+                    Text("All")
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Select all items")
+                .disabled(isEmpty)
+                Button(action: clear) {
+                    Text("Clear")
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Clear selection")
+                .disabled(count == 0)
+            }
+        }
+        .buttonStyle(.borderless)
+    }
+}
+
+private struct FolderChoiceButton: View {
+    let name: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack {
+                Image(systemName: "folder.fill").foregroundStyle(Theme.accent)
+                Text(name)
+                Spacer()
+                Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .listRowInsets(EdgeInsets())
+    }
+}
+
+#if DEBUG
+struct FolderTapQAView: View {
+    @State private var first = 0
+    @State private var second = 0
+    @State private var all = 0
+    @State private var clear = 0
+    @State private var count = 1
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("Folders") {
+                    FolderChoiceButton(name: "A") { first += 1 }
+                        .accessibilityIdentifier("folder-a")
+                    FolderChoiceButton(name: "B") { second += 1 }
+                        .accessibilityIdentifier("folder-b")
+                }
+                Section {
+                    FileSelectionRow(
+                        count: count, isEmpty: false,
+                        selectAll: { all += 1; count = 2 },
+                        clear: { clear += 1; count = 0 }
+                    )
+                }
+                Text(verbatim: "A:\(first) B:\(second) All:\(all) Clear:\(clear)")
+                    .accessibilityIdentifier("folder-tap-counts")
+            }
+        }
+    }
+}
+#endif
+
 /// Destination-folder browser for "Move to…". Lists subfolders, lets you navigate
 /// in/up, and confirm the current folder as the move destination.
 struct FolderPickerView: View {
@@ -757,15 +831,7 @@ struct FolderPickerView: View {
                 Section("Folders") {
                     if loading { ProgressView() }
                     ForEach(dirs) { d in
-                        Button { Task { await load(d.path) } } label: {
-                            HStack {
-                                Image(systemName: "folder.fill").foregroundStyle(Theme.accent)
-                                Text(d.name)
-                                Spacer()
-                                Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.secondary)
-                            }
-                        }
-                        .buttonStyle(.plain)
+                        FolderChoiceButton(name: d.name) { Task { await load(d.path) } }
                     }
                     if dirs.isEmpty && !loading {
                         Text("No subfolders here").font(.caption).foregroundStyle(.secondary)

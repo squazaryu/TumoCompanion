@@ -136,13 +136,15 @@ struct ESP32FirmwareView: View {
                             .font(.caption.weight(.semibold))
                             .padding(.horizontal, 10)
                             .padding(.vertical, 6)
+                            .background(Theme.accent.opacity(0.15), in: Capsule())
+                            .overlay {
+                                Capsule().strokeBorder(Theme.accent.opacity(0.22), lineWidth: 1)
+                            }
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(Theme.accent)
-                    .background(Theme.accent.opacity(0.15), in: Capsule())
-                    .overlay {
-                        Capsule().strokeBorder(Theme.accent.opacity(0.22), lineWidth: 1)
-                    }
                     .disabled(up.busy)
                     .accessibilityIdentifier("esp32-retry-device-scan")
                 }
@@ -393,27 +395,21 @@ struct ESP32FirmwareView: View {
         enabled: Bool,
         action: @escaping () -> Void
     ) -> some View {
-        Button(action: action) {
+        let tint = enabled ? Theme.accent : Color.secondary
+        return Button(action: action) {
             Label(title, systemImage: "arrow.down.circle")
                 .font(.caption2.weight(.semibold))
                 .lineLimit(1)
                 .minimumScaleFactor(0.78)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
+                .background(tint.opacity(enabled ? 0.16 : 0.12), in: Capsule())
+                .overlay { Capsule().strokeBorder(tint.opacity(0.26), lineWidth: 1) }
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .foregroundStyle(enabled ? Theme.accent : Color.secondary)
-        .background(
-            (enabled ? Theme.accent : Color.secondary).opacity(enabled ? 0.16 : 0.12),
-            in: Capsule()
-        )
-        .overlay {
-            Capsule()
-                .strokeBorder(
-                    (enabled ? Theme.accent : Color.secondary).opacity(0.26),
-                    lineWidth: 1
-                )
-        }
+        .foregroundStyle(tint)
         .disabled(!enabled)
         .accessibilityLabel(title)
     }
@@ -540,28 +536,39 @@ struct ESP32FirmwareView: View {
             case .activeOlder:
                 Button { Task { await up.archive(b) } } label: {
                     Image(systemName: "archivebox")
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.borderless)
+                .accessibilityLabel("Archive version \(b.currentVersion)")
                 .disabled(up.busy)
                 Button(role: .destructive) { deleteTarget = b } label: {
                     Image(systemName: "trash")
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.borderless)
+                .accessibilityLabel("Delete active version \(b.currentVersion)")
                 .disabled(up.busy)
             case .archived:
                 Button { Task { await up.restore(b) } } label: {
                     Image(systemName: "arrow.uturn.backward")
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.borderless)
+                .accessibilityLabel("Restore version \(b.currentVersion)")
                 .disabled(up.busy)
                 Button(role: .destructive) { deleteTarget = b } label: {
                     Image(systemName: "trash")
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.borderless)
+                .accessibilityLabel("Delete archived version \(b.currentVersion)")
                 .disabled(up.busy)
             }
         }
-        .contentShape(Rectangle())
     }
 
     private func toggleVersionGroup(_ key: String) {

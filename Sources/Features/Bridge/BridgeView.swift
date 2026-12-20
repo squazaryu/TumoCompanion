@@ -208,6 +208,7 @@ struct RelaySettingsView: View {
                                    color: relay.enabled ? Theme.success : .secondary)
                     )) {
             Toggle("Listen for Flipper events", isOn: $relay.enabled)
+                .toggleStyle(RowSwitchStyle())
                 .frame(minHeight: 44)
                 .tint(Theme.accent)
             Divider().opacity(0.4)
@@ -262,8 +263,7 @@ struct RelaySettingsView: View {
                     Text("HA long-lived token").font(.footnote.weight(.medium)).accessibilityHidden(true)
                     SecureField("HA long-lived token", text: $relay.haToken)
                         .font(.system(.footnote, design: .monospaced))
-                        .padding(.horizontal, 12).padding(.vertical, 10)
-                        .frame(minHeight: 44)
+                        .tapToFocusField(horizontalPadding: 12)
                         .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10))
                     fieldRow("Entity ID", text: $relay.haEntityID, mono: true, prompt: "switch.example")
                     Button { Task { await relay.refreshState() } } label: {
@@ -319,6 +319,7 @@ struct RelaySettingsView: View {
                         .accessibilityLabel("Sber token")
                         .scrollContentBackground(.hidden)
                         .padding(8)
+                        .tapToFocusField()
                         .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10))
                     Button {
                         relay.importSberToken(sberTokenInput); sberTokenInput = ""
@@ -400,8 +401,7 @@ struct RelaySettingsView: View {
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .keyboardType(url ? .URL : .default)
-                .padding(.horizontal, 12).padding(.vertical, 10)
-                .frame(minHeight: 44)
+                .tapToFocusField(horizontalPadding: 12)
                 .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .accessibilityLabel(Text(title))
         }

@@ -51,6 +51,7 @@ struct UpdateAssistantView: View {
             }
             SectionCard(title: "Backup & checkpoint", systemImage: "externaldrive") {
                 Toggle("Include app data in backup", isOn: $includeAppData)
+                    .toggleStyle(RowSwitchStyle())
                     .disabled(backup.running)
                 Button { Task { await createBackup() } } label: {
                     Label(backup.running ? "Verifying backup…" : "Create verified backup", systemImage: "externaldrive.badge.checkmark")

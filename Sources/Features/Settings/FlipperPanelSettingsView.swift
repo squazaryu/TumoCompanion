@@ -46,9 +46,10 @@ import UIKit
             }
 
             Section("Preview") {
-                Picker("Page", selection: $previewPage) {
+                RowChoiceMenu(title: "Page", value: previewPage.title, selection: $previewPage) {
                     ForEach(model.layout.pages) { Text($0.title).tag($0) }
-                }.pickerStyle(.menu).accessibilityIdentifier("panel-preview-picker")
+                }
+                .accessibilityIdentifier("panel-preview-picker")
                 if let asset = model.layout.previewAsset(for: previewPage), let image = UIImage(named: asset) {
                     Image(uiImage: image).resizable().interpolation(.none).scaledToFit()
                         .colorMultiply(Color(red: 1, green: 0.51, blue: 0))
@@ -109,9 +110,11 @@ import UIKit
             }
 
             Section("Startup") {
-                Picker("Start page", selection: Binding(get: { model.layout.start }, set: { model.layout.selectStart($0) })) {
+                RowChoiceMenu(title: "Start page", value: model.layout.start.title,
+                               selection: Binding(get: { model.layout.start }, set: { model.layout.selectStart($0) })) {
                     ForEach(model.layout.pages) { Text($0.title).tag($0) }
                 }.disabled(!model.isOpen || model.busy || model.needsReload)
+                    .accessibilityIdentifier("panel-start-picker")
                 Button("Save layout") { Task { await model.saveLayout() } }
                     .disabled(!model.canSave || !model.hasLayoutChanges)
                     .accessibilityIdentifier("panel-save-layout")
@@ -122,11 +125,13 @@ import UIKit
             }
 
             Section {
-                Picker("Interval", selection: $model.cycle) {
+                RowChoiceMenu(title: "Interval",
+                               value: model.cycle == 0 ? "Off" : "\(model.cycle) seconds",
+                               selection: $model.cycle) {
                     ForEach(FlipperPanelWire.cycles, id: \.self) { value in
                         Text(value == 0 ? "Off" : "\(value) seconds").tag(value)
                     }
-                }.pickerStyle(.menu).disabled(!model.isOpen || model.busy || model.needsReload)
+                }.disabled(!model.isOpen || model.busy || model.needsReload)
                     .accessibilityIdentifier("panel-cycle-picker")
                 Button("Save interval") { Task { await model.saveCycle() } }
                     .disabled(!model.canSave || !model.hasCycleChanges)

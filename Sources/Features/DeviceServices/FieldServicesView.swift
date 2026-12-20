@@ -50,6 +50,7 @@ struct FieldServicesView: View {
     private var locationCard: some View {
         SectionCard(title: "Last known location", systemImage: "location.fill") {
             Toggle("Remember one last location", isOn: $fieldServices.rememberLastLocation)
+                .toggleStyle(RowSwitchStyle())
                 .tint(Theme.accent)
                 .accessibilityIdentifier("field-services-remember-location")
             Text("Updates on BLE connect/disconnect and successful Flipper requests. Only one record is kept on this iPhone.")
@@ -113,6 +114,7 @@ struct FieldServicesView: View {
     private var journalCard: some View {
         SectionCard(title: "Field journal", systemImage: "book.closed") {
             Toggle("Store journal entries", isOn: $fieldServices.journalEnabled)
+                .toggleStyle(RowSwitchStyle())
                 .tint(Theme.accent)
                 .accessibilityIdentifier("field-services-journal")
             Text("Entries are created only after an explicit Journal action on the Flipper. Up to 200 entries stay locally on this iPhone.")
@@ -150,21 +152,8 @@ struct FieldServicesView: View {
 
     private var webhookCard: some View {
         SectionCard(title: "Optional webhook", systemImage: "paperplane") {
-            Toggle("Send new journal entries", isOn: $fieldServices.webhookEnabled)
-                .tint(Theme.accent)
-                .accessibilityIdentifier("field-services-webhook")
-
-            TextField("https://example.com/tumoflip", text: $fieldServices.webhookURL)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .keyboardType(.URL)
-                .textContentType(.URL)
-                .accessibilityIdentifier("field-services-webhook-url")
-
-            SecureField(fieldServices.hasWebhookToken ? "Token stored — enter to replace" : "Optional bearer token",
-                        text: $webhookToken)
-                .textContentType(.password)
-                .accessibilityIdentifier("field-services-webhook-token")
+            webhookRows(enabled: $fieldServices.webhookEnabled, url: $fieldServices.webhookURL,
+                        token: $webhookToken, hasToken: fieldServices.hasWebhookToken)
 
             HStack {
                 Button("Save token") {
@@ -229,3 +218,48 @@ struct FieldServicesView: View {
         URL(string: "https://maps.apple.com/?ll=\(location.latitude),\(location.longitude)")
     }
 }
+
+@MainActor @ViewBuilder
+private func webhookRows(enabled: Binding<Bool>, url: Binding<String>, token: Binding<String>,
+                         hasToken: Bool) -> some View {
+    Toggle("Send new journal entries", isOn: enabled)
+        .toggleStyle(RowSwitchStyle())
+        .tint(Theme.accent)
+        .accessibilityIdentifier("field-services-webhook")
+
+    TextField("https://example.com/tumoflip", text: url)
+        .textInputAutocapitalization(.never)
+        .autocorrectionDisabled()
+        .keyboardType(.URL)
+        .textContentType(.URL)
+        .tapToFocusField()
+        .accessibilityIdentifier("field-services-webhook-url")
+
+    SecureField(hasToken ? "Token stored — enter to replace" : "Optional bearer token", text: token)
+        .textContentType(.password)
+        .tapToFocusField()
+        .accessibilityIdentifier("field-services-webhook-token")
+}
+
+#if DEBUG
+struct FieldServicesTapQAView: View {
+    @State private var enabled = false
+    @State private var changes = 0
+    @State private var url = ""
+    @State private var secondField = ""
+
+    var body: some View {
+        CardScroll {
+            SectionCard(title: "Optional webhook", systemImage: "paperplane") {
+                webhookRows(enabled: Binding(get: { enabled }, set: { value in
+                    if value != enabled { changes += 1 }
+                    enabled = value
+                }), url: $url, token: $secondField, hasToken: false)
+                    .disabled(ProcessInfo.processInfo.arguments.contains("-tap-controls-disabled"))
+            }
+            Text(verbatim: "Changes: \(changes), fields: \(url.count)/\(secondField.count)")
+                .accessibilityIdentifier("service-tap-state")
+        }
+    }
+}
+#endif

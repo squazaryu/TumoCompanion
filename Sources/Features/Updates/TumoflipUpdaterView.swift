@@ -86,6 +86,14 @@ struct TumoflipUpdaterView: View {
             }
         }
         .onAppear {
+            #if DEBUG && targetEnvironment(simulator)
+            // The hit-area fixture supplies a fixed local manifest. It has no
+            // device and must not race its first tap against a BLE probe.
+            let arguments = ProcessInfo.processInfo.arguments
+            if arguments.contains("-tap-areas-qa") && arguments.contains("-fw-packages-action-bar-qa") {
+                return
+            }
+            #endif
             Task {
                 if updater.manifest == nil {
                     await updater.reload(recover: hasFileChannel)
@@ -553,6 +561,7 @@ struct TumoflipUpdaterView: View {
                                     }
                                 }
                             }
+                            .toggleStyle(RowSwitchStyle())
                             .frame(minHeight: 44)
                             .tint(Theme.accent)
                             .disabled(updater.busy || updater.validating || updater.isFileBlocked(f.target))

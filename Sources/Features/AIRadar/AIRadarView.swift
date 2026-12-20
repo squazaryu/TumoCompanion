@@ -94,7 +94,7 @@ struct AIRadarView: View {
                         AnyView(StatusPill(text: vm.snapshot.updatedAt, color: .secondary, systemImage: "clock"))) {
             TextField("Mac bridge, e.g. 192.168.1.10:8730", text: $vm.bridgeURL)
                 .keyboardType(.URL).autocorrectionDisabled().textInputAutocapitalization(.never)
-                .padding(.horizontal, 12).padding(.vertical, 10)
+                .tapToFocusField(horizontalPadding: 12)
                 .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10))
             Button { Task { await vm.load() } } label: {
                 Label(vm.loading ? "Loading…" : "Refresh", systemImage: "arrow.clockwise").frame(maxWidth: .infinity)

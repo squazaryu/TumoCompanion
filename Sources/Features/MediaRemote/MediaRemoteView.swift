@@ -228,6 +228,7 @@ struct MediaRemoteView: View {
                 Text("Stream now-playing to the media_remote FAP")
                     .font(.subheadline)
             }
+            .toggleStyle(RowSwitchStyle())
             .disabled(!ble.supportsAppBridge)
             if let at = vm.lastRelayAt {
                 HStack(spacing: 6) {

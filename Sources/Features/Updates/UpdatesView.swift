@@ -617,13 +617,20 @@ struct ProtectedAppsView: View {
             }
 
             Section("Add protection") {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    TextField("app name (e.g. quac)", text: $newExclusion)
+                HStack(spacing: 8) {
+                    TextField("App name", text: $newExclusion, prompt: Text("App name (e.g. quac)"))
                         .autocorrectionDisabled().textInputAutocapitalization(.never)
                         .onSubmit { addCurrent() }
+                        .accessibilityIdentifier("protection-name")
+                        .tapToFocusField()
                     Button { addCurrent() } label: {
                         Image(systemName: "plus.circle.fill")
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
                     }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("Add protection")
+                    .accessibilityIdentifier("protection-add")
                     .disabled(newExclusion.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
