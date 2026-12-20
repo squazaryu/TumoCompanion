@@ -1,7 +1,29 @@
 import XCTest
+import BackgroundTasks
 @testable import UnleashedCompanion
 
 final class PluginUpdateMonitorTests: XCTestCase {
+    @MainActor
+    func testRefreshUsesAnHourlyRequestOffTheMainThread() async {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let submitted = expectation(description: "Background refresh submitted")
+        let work = PluginUpdateMonitor.schedule(now: now) { request in
+            XCTAssertFalse(Thread.isMainThread)
+            XCTAssertEqual(request.identifier, PluginUpdateMonitor.taskID)
+            XCTAssertEqual(request.earliestBeginDate, now.addingTimeInterval(3600))
+            submitted.fulfill()
+        }
+        let accepted = await work.value
+        XCTAssertTrue(accepted)
+        await fulfillment(of: [submitted], timeout: 2)
+    }
+
+    func testRefreshSubmissionErrorIsNotSuccess() async {
+        let work = PluginUpdateMonitor.schedule { _ in throw URLError(.notConnectedToInternet) }
+        let accepted = await work.value
+        XCTAssertFalse(accepted)
+    }
+
     func testChangedTagIsStoredOnlyAfterNotificationSucceeds() async throws {
         let suite = "PluginUpdateMonitorTests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))

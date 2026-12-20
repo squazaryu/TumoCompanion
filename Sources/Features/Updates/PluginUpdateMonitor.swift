@@ -1,6 +1,7 @@
 import BackgroundTasks
 import Foundation
 import UserNotifications
+import os
 
 struct UpdateReleaseSource: Equatable {
     let repo: String
@@ -80,10 +81,26 @@ enum PluginUpdateMonitor {
         }
     }
 
-    static func schedule() {
-        let request = BGAppRefreshTaskRequest(identifier: taskID)
-        request.earliestBeginDate = Date(timeIntervalSinceNow: 60 * 60)
-        try? BGTaskScheduler.shared.submit(request)
+    @discardableResult
+    static func schedule(
+        now: Date = Date(),
+        submit: @escaping @Sendable (BGAppRefreshTaskRequest) async throws -> Void = {
+            try await BGTaskScheduler.shared.submitTaskRequest($0)
+        }
+    ) -> Task<Bool, Never> {
+        // iOS 27 submission can block; never inherit the UI caller's actor.
+        Task.detached(priority: .utility) {
+            let request = BGAppRefreshTaskRequest(identifier: taskID)
+            request.earliestBeginDate = now.addingTimeInterval(60 * 60)
+            do {
+                try await submit(request)
+                return true
+            } catch {
+                let log = Logger(subsystem: "com.tumoflip.unleashedcompanion", category: "background-refresh")
+                log.warning("Could not schedule update check (code \((error as NSError).code, privacy: .public))")
+                return false
+            }
+        }
     }
 
     static func checkForegroundIfNeeded(
