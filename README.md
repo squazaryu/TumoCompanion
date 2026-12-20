@@ -49,7 +49,7 @@ https://raw.githubusercontent.com/squazaryu/TumoCompanion/main/apps.json
   <img src="screenshots/settings.png" width="200" alt="Settings — themes & app icons">
 </p>
 
-<sub>Onboarding · Home dashboard · Relay control · Settings (themes + app-icon styles). Home/Relay are shown without a Flipper paired — the live-data screens (device info, files, screen mirror, WiFi/Marauder, AI Radar, Claude Buddy) look best on a connected device.</sub>
+<sub>Onboarding · Home with a simulated Flipper display · Relay control · Personalization. A live connection shows the actual Flipper screen.</sub>
 
 ## Features
 
@@ -110,7 +110,7 @@ See the [Field Kit guide](docs/field-kit.md) and [1.12.0 release notes](docs/rel
 - **all-the-plugins** auto-updater and ~daily background notifications for new plugin packs and ESP32 firmware (local only, no account).
 - **Live Activity** for installs (plugin packs *and* firmware packages) — live per-file progress on the lock screen and Dynamic Island, with a screen-awake/background guard. If iOS exhausts its finite background window, the active BLE write stops at a safe boundary and can be retried without promoting a partial file.
 - **Live Activity** — accurate install progress on the Lock Screen and Dynamic Island for firmware packages, firmware staging, and plugin installs.
-- Card-based UI; **4 app-icon styles** — Light, Dark, Liquid Glass, Liquid Glass · Dark — plus an **Auto** icon that follows the system appearance; light/dark themes.
+- A fixed Home screen puts your six Quick Access shortcuts above a two-by-two Updates grid. Open **Tools** for the rest. **Settings → Personalization → App icon** offers Dolphin and Tide in addition to Classic Light, Classic Dark and both Clear styles.
 
 ## App Bridge (FAB1 / FAB2)
 
