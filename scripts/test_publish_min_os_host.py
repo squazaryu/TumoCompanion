@@ -20,7 +20,7 @@ def stub(path, script):
 
 
 class PublishMinimumTests(unittest.TestCase):
-    def publish(self, target, values, success):
+    def publish(self, target, values, success, *, fail_commit=False):
         with tempfile.TemporaryDirectory(prefix="tumo-min-os-") as directory:
             work = Path(directory)
             for folder in ("scripts", "bin", "build"):
@@ -32,6 +32,7 @@ class PublishMinimumTests(unittest.TestCase):
 case "$*" in
   *"branch --show-current"*) echo main;;
   *rev-parse*|ls-remote*) echo aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa;;
+  *" commit "*) if test -f fail-commit; then exit 42; fi;;
   push*) touch pushed;;
 esac
 ''')
@@ -59,12 +60,18 @@ esac
                         info["MinimumOSVersion"] = value
                     ipa.writestr(f"Payload/UnleashedCompanion.app/{bundle}Info.plist",
                                  plistlib.dumps(info, fmt=plistlib.FMT_BINARY))
+            if fail_commit:
+                (work / "fail-commit").touch()
             result = subprocess.run(
                 ["/bin/bash", "scripts/publish.sh"], cwd=work,
                 env={"PATH": f"{work}/bin:/usr/bin:/bin"}, capture_output=True, text=True)
             self.assertEqual(result.returncode == 0, success, result.stderr)
-            for marker in ("created", "pushed"):
-                self.assertEqual((work / marker).exists(), success)
+            self.assertEqual((work / "created").exists(), success or fail_commit)
+            self.assertEqual((work / "pushed").exists(), success)
+            if fail_commit:
+                self.assertNotIn("==> Published", result.stdout)
+                self.assertIn("Feather", result.stderr)
+                return
             if success:
                 app = json.loads(feed.read_text())["apps"][0]
                 self.assertEqual(app["minOSVersion"], target)
@@ -79,6 +86,9 @@ esac
         for target in ("27.0", "28.1"):
             with self.subTest(target=target):
                 self.publish(target, [target] * 3, True)
+
+    def test_failed_metadata_commit_never_pushes_or_claims_publication(self):
+        self.publish("27.0", ["27.0"] * 3, False, fail_commit=True)
 
     def test_missing_or_stale_minimum_blocks_publication(self):
         for index, bundle in enumerate(BUNDLES):

@@ -151,7 +151,10 @@ PY
 echo "==> Pushing apps.json"
 cd "$FEATHER_REPO"
 git add apps.json
-git -c user.email="squazaryu@users.noreply.github.com" -c user.name="squazaryu" commit -q -m "chore(release): publish Feather metadata for $VER" || true
+if ! git -c user.email="squazaryu@users.noreply.github.com" -c user.name="squazaryu" commit -q -m "chore(release): publish Feather metadata for $VER"; then
+  echo "error: GitHub IPA is verified, but Feather metadata commit failed; do not recreate the release" >&2
+  exit 1
+fi
 git push -q origin main
 git fetch -q origin main
 LOCAL_SHA=$(git rev-parse HEAD)
