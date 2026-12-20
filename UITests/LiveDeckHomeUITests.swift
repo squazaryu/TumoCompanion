@@ -35,6 +35,21 @@ final class LiveDeckHomeUITests: XCTestCase {
         add(attachment)
     }
 
+    private func dismissInitialNotificationRequest() {
+        let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let alert = system.alerts.firstMatch
+        guard alert.waitForExistence(timeout: 1.5) else { return }
+        let title = NSPredicate(format: "label CONTAINS[c] %@ AND label CONTAINS[c] %@", "TumoCompanion", "notifications")
+        guard title.evaluate(with: alert) || alert.staticTexts.matching(title).firstMatch.exists else { return }
+        let deny = alert.buttons.matching(
+            NSPredicate(format: "label == %@ OR label == %@", "Don’t Allow", "Don't Allow")
+        ).firstMatch
+        if deny.exists {
+            deny.tap()
+            XCTAssertTrue(alert.waitForNonExistence(timeout: 5))
+        }
+    }
+
     func testDashboardFitsWithoutScrollingInLightMode() {
         assertDashboardFits(appearance: "light")
     }
@@ -57,6 +72,7 @@ final class LiveDeckHomeUITests: XCTestCase {
         app.launch()
         let tools = app.buttons["Tools"]
         guard tools.waitForExistence(timeout: 6) else { return XCTFail("No tools button") }
+        dismissInitialNotificationRequest()
         let preview = app.buttons["Open Flipper screen"]
         let initial = preview.frame
         capturePage("Dashboard \(appearance) \(size) \(landscape ? "wide" : "portrait")")
@@ -90,8 +106,11 @@ final class LiveDeckHomeUITests: XCTestCase {
             XCTAssertTrue(button.isHittable, name)
             XCTAssertTrue(bounds.contains(frame), "\(name) \(frame)")
             XCTAssertLessThanOrEqual(frame.maxY, tabBar.minY - 2, "\(name) \(frame) vs tab bar \(tabBar)")
-            XCTAssertGreaterThanOrEqual(frame.height, 44, name)
-            XCTAssertGreaterThanOrEqual(frame.width, 44, name)
+            // AX may subtract single-precision bounds (e.g. 43.999985 for a
+            // 44 pt row on iPhone 17). Allow only coordinate rounding noise.
+            let tolerance = CGFloat(Float(max(bounds.height, bounds.width)).ulp) * 2
+            XCTAssertGreaterThanOrEqual(frame.height + tolerance, 44, name)
+            XCTAssertGreaterThanOrEqual(frame.width + tolerance, 44, name)
             for (otherName, other) in frames {
                 XCTAssertFalse(frame.insetBy(dx: 0.5, dy: 0.5).intersects(other),
                                "\(name) \(frame) overlaps \(otherName) \(other)")
@@ -99,32 +118,40 @@ final class LiveDeckHomeUITests: XCTestCase {
             frames[name] = frame
         }
 
-        let quickAccess = app.staticTexts["Quick Access"].frame
         let tools = frames["Tools"]!
         let updates = frames["updates-open-center"]!
-        XCTAssertTrue(bounds.contains(quickAccess))
-        XCTAssertLessThanOrEqual(quickAccess.maxX, tools.minX)
-        XCTAssertEqual(quickAccess.midY, tools.midY, accuracy: 2)
-        XCTAssertLessThanOrEqual(frames["Open Flipper screen"]!.maxY, tools.minY + 0.5)
+        let preview = frames["Open Flipper screen"]!
         let grid = sources.map { frames[$0]! }
-        if landscape { XCTAssertLessThanOrEqual(tools.maxX, grid[0].minX + 0.5) }
-        for name in shortcuts {
-            let frame = frames[name]!
-            XCTAssertGreaterThanOrEqual(frame.minY, tools.maxY - 0.5, name)
-            if landscape {
-                XCTAssertLessThanOrEqual(frame.maxX, grid[0].minX + 0.5, name)
-            } else {
-                XCTAssertLessThanOrEqual(frame.maxY, updates.minY + 0.5, name)
+        let columns = abs(grid[0].midY - grid[1].midY) < 1 ? 2 : 1
+        for index in grid.indices {
+            let tile = grid[index]
+            XCTAssertGreaterThanOrEqual(tile.minY, updates.maxY - 0.5)
+            XCTAssertLessThanOrEqual(tile.maxY, tools.minY + 0.5)
+            if index >= columns {
+                let above = grid[index - columns]
+                XCTAssertLessThanOrEqual(above.maxY, tile.minY + 0.5)
+                XCTAssertEqual(above.midX, tile.midX, accuracy: 1)
+            }
+            if index % columns != 0 {
+                XCTAssertLessThanOrEqual(grid[index - 1].maxX, tile.minX + 0.5)
+                XCTAssertEqual(grid[index - 1].midY, tile.midY, accuracy: 1)
             }
         }
-        for row in [0, 2] {
-            XCTAssertLessThanOrEqual(grid[row].maxX, grid[row + 1].minX + 0.5)
-            XCTAssertEqual(grid[row].midY, grid[row + 1].midY, accuracy: 1)
+        if landscape {
+            XCTAssertLessThanOrEqual(preview.maxX, grid[0].minX)
+            XCTAssertEqual(tools.midX, grid[0].union(grid[1]).midX, accuracy: 2)
+        } else {
+            XCTAssertLessThanOrEqual(preview.maxY, updates.minY)
         }
-        for column in 0...1 {
-            XCTAssertLessThanOrEqual(updates.maxY, grid[column].minY + 0.5)
-            XCTAssertLessThanOrEqual(grid[column].maxY, grid[column + 2].minY + 0.5)
-            XCTAssertEqual(grid[column].midX, grid[column + 2].midX, accuracy: 1)
+        for name in shortcuts {
+            let frame = frames[name]!
+            XCTAssertGreaterThanOrEqual(frame.minY, preview.maxY, name)
+            if landscape {
+                XCTAssertLessThanOrEqual(frame.maxX, grid[0].minX, name)
+            } else {
+                XCTAssertGreaterThanOrEqual(frame.minY, grid.last!.maxY, name)
+                XCTAssertLessThanOrEqual(frame.maxY, tools.minY, name)
+            }
         }
     }
 
@@ -151,8 +178,9 @@ final class LiveDeckHomeUITests: XCTestCase {
         app.launchArguments = ["-onboardingDone", "YES", "-appearanceMode", "light"]
         app.launch()
 
-        XCTAssertTrue(app.staticTexts["home-device-name"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.buttons["updates-open-center"].label, "Updates")
+        XCTAssertTrue(app.staticTexts["FLIPPER CONSOLE"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["SOURCES"].exists)
+        XCTAssertTrue(app.buttons["updates-open-center"].exists)
         XCTAssertTrue(app.buttons["updates-source-firmware"].exists)
         XCTAssertTrue(app.buttons["updates-source-packages"].exists)
         XCTAssertTrue(app.buttons["updates-source-community"].exists)
@@ -163,7 +191,7 @@ final class LiveDeckHomeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Open Backup"].exists)
         XCTAssertFalse(app.buttons["Open Remotes"].exists)
         XCTAssertTrue(app.buttons["Open Field Services"].exists)
-        XCTAssertTrue(app.staticTexts["Quick Access"].exists)
+        XCTAssertTrue(app.staticTexts["QUICK ACCESS"].exists)
         XCTAssertFalse(app.staticTexts["6/6"].exists)
         XCTAssertTrue(app.buttons["Tools"].exists)
 
@@ -198,7 +226,6 @@ final class LiveDeckHomeUITests: XCTestCase {
         let firmware = app.buttons["updates-source-firmware"]
         XCTAssertTrue(firmware.waitForExistence(timeout: 5))
         XCTAssertTrue(firmware.label.contains("On demand"))
-        XCTAssertFalse(app.staticTexts["On demand"].exists)
 
         let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         screenshot.name = "Home Firmware source on demand"
@@ -291,7 +318,7 @@ final class LiveDeckHomeUITests: XCTestCase {
         }
     }
 
-    func testConnectedLongNameLeavesRoomForDeviceMenuInLandscape() {
+    func testConnectedLongNameFitsAboveConsoleActionsInLandscape() {
         XCUIDevice.shared.orientation = .landscapeLeft
         defer { XCUIDevice.shared.orientation = .portrait }
         let app = XCUIApplication()
@@ -301,14 +328,16 @@ final class LiveDeckHomeUITests: XCTestCase {
         app.launch()
         let name = app.staticTexts["home-device-name"]
         guard name.waitForExistence(timeout: 5) else { return XCTFail("Missing name") }
-        let status = app.staticTexts["connection-status-title"]
-        let options = app.buttons["Connection options"]
-        XCTAssertEqual(name.label, "TUMOFLIP WORKSHOP")
-        XCTAssertTrue(options.isHittable)
-        XCTAssertLessThanOrEqual(name.frame.maxX, status.frame.minX)
-        XCTAssertLessThanOrEqual(status.frame.maxX, options.frame.minX)
-        XCTAssertLessThanOrEqual(options.frame.maxX, app.buttons["updates-open-center"].frame.minX)
-        capturePage("Pocket long device name with menu")
+        dismissInitialNotificationRequest()
+        capturePage("Classic Home - long device name - landscape")
+        XCTAssertGreaterThan(app.frame.width, app.frame.height)
+        XCTAssertEqual(name.label, "Flipper TUMOFLIP WORKSHOP")
+        let controls = app.otherElements["console-right-controls"].frame
+        XCTAssertTrue(controls.insetBy(dx: -1, dy: -1).contains(name.frame))
+        XCTAssertGreaterThan(name.frame.minX, app.buttons["Open Flipper screen"].frame.maxX)
+        XCTAssertLessThanOrEqual(name.frame.maxY, app.buttons["Info"].frame.minY)
+        XCTAssertLessThanOrEqual(controls.maxY, app.staticTexts["connection-status-title"].frame.minY)
+        XCTAssertLessThanOrEqual(controls.maxX, app.buttons["updates-source-firmware"].frame.minX)
         assertDashboardGeometry(app, landscape: true)
     }
 
@@ -323,37 +352,32 @@ final class LiveDeckHomeUITests: XCTestCase {
         defer { app.terminate() }
         let title = app.staticTexts["home-device-name"]
         guard title.waitForExistence(timeout: 5) else { return XCTFail("Missing device name") }
-        capturePage("Home 1 - connected QA - \(appearance)")
-        XCTAssertEqual(title.label, "TUMOFLIP")
+        dismissInitialNotificationRequest()
+        capturePage("Classic Home 1.13.6 - connected QA - \(appearance)")
+        XCTAssertEqual(title.label, "Flipper TUMOFLIP")
         let status = app.staticTexts["connection-status-title"]
         XCTAssertEqual(status.label, "Ready")
-        let options = app.buttons["Connection options"]
-        XCTAssertTrue(options.isHittable)
-        XCTAssertGreaterThanOrEqual(options.frame.width, 44)
-        XCTAssertLessThanOrEqual(status.frame.maxX, options.frame.minX)
-        let refresh = app.buttons["Refresh connection"]
-        XCTAssertTrue(refresh.isHittable)
-        XCTAssertGreaterThanOrEqual(refresh.frame.width, 44)
-        XCTAssertGreaterThanOrEqual(refresh.frame.height, 44)
-        XCTAssertLessThanOrEqual(refresh.frame.maxX, title.frame.minX)
-        XCTAssertLessThanOrEqual(title.frame.maxX, status.frame.minX)
-        XCTAssertEqual(title.frame.midY, status.frame.midY, accuracy: 2)
+        XCTAssertTrue(app.staticTexts["FLIPPER CONSOLE"].exists)
         let preview = app.buttons["Open Flipper screen"].frame
-        XCTAssertLessThanOrEqual(refresh.frame.maxY, preview.minY + 0.5)
-        let channel = app.staticTexts["BLE"].frame
+        XCTAssertGreaterThan(title.frame.minX, preview.maxX)
+        XCTAssertLessThanOrEqual(title.frame.maxY, app.buttons["Info"].frame.minY)
+        let channelLabel = app.staticTexts["console-channel"]
+        XCTAssertEqual(channelLabel.label, "BLE")
+        let channel = channelLabel.frame
         let bridge = app.staticTexts["Bridge v2"].frame
         let battery = app.descendants(matching: .any).matching(
             NSPredicate(format: "label == %@", "Battery 79 percent")
         ).firstMatch.frame
+        XCTAssertLessThanOrEqual(status.frame.maxX, battery.minX)
+        XCTAssertLessThanOrEqual(battery.maxX, channel.minX)
         XCTAssertLessThanOrEqual(channel.maxX, bridge.minX)
-        XCTAssertLessThanOrEqual(bridge.maxX, battery.minX)
-        let tools = app.buttons["Tools"].frame
-        for item in [channel, bridge, battery] {
+        let center = app.buttons["updates-open-center"]
+        XCTAssertEqual(center.label, "Open updates center")
+        for item in [status.frame, battery, channel, bridge] {
             XCTAssertGreaterThanOrEqual(item.minY, preview.maxY - 0.5)
-            XCTAssertLessThanOrEqual(item.maxY, tools.minY + 0.5)
+            XCTAssertLessThanOrEqual(item.maxY, center.frame.minY + 0.5)
             XCTAssertEqual(item.midY, bridge.midY, accuracy: 2)
         }
-        XCTAssertEqual(app.buttons["updates-open-center"].label, "Updates")
         XCTAssertFalse(app.buttons["Ready"].exists)
         XCTAssertFalse(app.staticTexts["Connected & ready"].exists)
         XCTAssertFalse(app.staticTexts["Bridge v1"].exists)
@@ -390,7 +414,8 @@ final class LiveDeckHomeUITests: XCTestCase {
 
         let title = app.staticTexts["home-device-name"]
         XCTAssertTrue(title.waitForExistence(timeout: 5))
-        XCTAssertEqual(title.label, "TUMOFLIP")
+        XCTAssertEqual(title.label, "Flipper TUMOFLIP")
+        XCTAssertTrue(app.navigationBars["Home"].exists)
         let initialTitle = title.frame
         let source = app.buttons["updates-source-community"]
         XCTAssertTrue(source.isHittable)
@@ -402,6 +427,7 @@ final class LiveDeckHomeUITests: XCTestCase {
         let end = start.withOffset(CGVector(dx: 0, dy: -48))
         start.press(forDuration: 0.1, thenDragTo: end)
         XCTAssertTrue(title.exists)
+        XCTAssertTrue(app.navigationBars["Home"].exists)
         XCTAssertEqual(title.frame, initialTitle)
         XCTAssertTrue(source.isHittable)
         XCTAssertEqual(source.frame, initialFrame, "A drag must not move the source or open it")

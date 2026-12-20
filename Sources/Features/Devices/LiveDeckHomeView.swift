@@ -115,28 +115,32 @@ struct LiveDeckHomeView: View {
                 Group {
                     if layout.wide {
                         HStack(alignment: .top, spacing: layout.gap) {
-                            VStack(spacing: 0) {
+                            VStack(spacing: layout.gap) {
                                 console(layout)
                                 quickAccess(layout)
                             }
-                            .frame(minWidth: layout.iconTools ? 268 : nil)
-                            VStack(spacing: 0) {
-                                metadata(layout)
+                            .frame(minWidth: layout.iconTools ? 286 : nil)
+                            VStack(spacing: layout.gap) {
                                 sources(layout)
+                                toolsButton
                             }
                         }
                     } else {
                         VStack(spacing: layout.gap) {
                             console(layout)
-                            quickAccess(layout)
                             sources(layout)
+                            quickAccess(layout)
+                            toolsButton
                         }
                     }
                 }
                 .frame(maxWidth: layout.wide ? 1060 : 600)
-                .padding(.horizontal, layout.sideInset)
+                .padding(.horizontal, proxy.size.width < 365 ? 8 : 12)
                 .padding(.vertical, layout.inset)
                 .accessibilityHidden(showTools)
+                // A short pan used to be cancelled by the enclosing scroll
+                // view. Preserve that distinction now the dashboard is fixed:
+                // a drag must never activate the source under the finger.
                 .highPriorityGesture(DragGesture(minimumDistance: 12))
 
                 if showTools {
@@ -155,9 +159,33 @@ struct LiveDeckHomeView: View {
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
             .animation(reduceMotion ? nil : .snappy(duration: 0.25), value: showTools)
         }
-        .background(PocketStyle.background.ignoresSafeArea())
+        .background(Color(.systemGroupedBackground))
         .onDisappear { showTools = false }
         .onChange(of: path) { showTools = false }
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                if let guidance {
+                    Button { showingGuidance = true } label: {
+                        Image(systemName: "exclamationmark.circle")
+                    }
+                    .accessibilityLabel(guidance.title)
+                    .accessibilityHint("Shows instructions for reconnecting")
+                } else {
+                    switch HomeDiscoveryControls(state: ble.state, hasResults: !ble.discovered.isEmpty) {
+                    case .nearby(let allowRefresh):
+                        NearbyFlipperMenu(onRefresh: allowRefresh && !refreshing ? refresh : nil)
+                    case .refresh:
+                        Button(action: refresh) {
+                            Image(systemName: "arrow.clockwise")
+                        }
+                        .disabled(refreshing)
+                        .accessibilityLabel("Refresh connection")
+                    case .none:
+                        EmptyView()
+                    }
+                }
+            }
+        }
         .alert(guidance?.title ?? "Bluetooth", isPresented: $showingGuidance, presenting: guidance) { _ in
             Button("OK", role: .cancel) {}
         } message: { item in
@@ -165,150 +193,54 @@ struct LiveDeckHomeView: View {
         }
     }
 
-    @EnvironmentObject private var connection: ConnectionMonitor
-
-    private var status: ConnectionStatus {
-        connectionPreview ?? (automationPreview ? .ready : connection.status)
-    }
-
-    private var deviceTitle: String {
-        #if DEBUG
-        if automationPreview {
-            return ProcessInfo.processInfo.arguments.contains("-pocket-long-name-qa")
-                ? "TUMOFLIP WORKSHOP" : "TUMOFLIP"
-        }
-        #endif
-        return PocketStyle.displayName(ble.connectedName)
-    }
-
     private func console(_ layout: DashboardLayout) -> some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 4) {
-                discovery
-                    .frame(width: 44, height: 44)
-                    .foregroundStyle(Theme.accent)
-                Text(deviceTitle)
-                    .font(.title2.weight(.heavy))
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier("home-device-name")
-                    .accessibilityShowsLargeContentViewer { Text(deviceTitle) }
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                Spacer(minLength: 0)
-                connectionLabel
-                    .layoutPriority(1)
-            }
-            .frame(height: layout.titleHeight)
-            LiveDeckConsoleCard(onScreen: { navigate(.screen) }, onNavigate: navigate,
-                                automationPreview: automationPreview, status: status,
-                                rendererFixture: rendererFixture, height: layout.previewHeight)
-            if !layout.wide { metadata(layout) }
-        }
+        LiveDeckConsoleCard(
+            onScreen: { navigate(.screen) },
+            onNavigate: navigate,
+            automationPreview: automationPreview,
+            previewStatus: connectionPreview,
+            rendererFixture: rendererFixture,
+            compact: layout.compact
+        )
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .frame(height: layout.consoleHeight)
     }
 
-    private func metadata(_ layout: DashboardLayout) -> some View {
-        LiveDeckMetadata(automationPreview: automationPreview, preparing: rendererFixture == .preparing)
-            .frame(height: layout.metadataHeight)
-    }
-
-    @ViewBuilder
-    private var discovery: some View {
-        if let guidance {
-            Button { showingGuidance = true } label: {
-                Image(systemName: "exclamationmark.circle")
-                    .font(.title2).frame(width: 44, height: 44).contentShape(Rectangle())
-            }
-            .accessibilityLabel(guidance.title)
-            .accessibilityHint("Shows instructions for reconnecting")
-        } else {
-            let actions: HomeDiscoveryControls = automationPreview ? .refresh :
-                HomeDiscoveryControls(state: ble.state, hasResults: !ble.discovered.isEmpty)
-            switch actions {
-            case .nearby(let allowRefresh):
-                NearbyFlipperMenu(onRefresh: allowRefresh && !refreshing ? refresh : nil)
-            case .refresh:
-                Button(action: refresh) {
-                    Image(systemName: "arrow.clockwise")
-                        .font(.title2.weight(.medium))
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
-                }
-                .disabled(refreshing)
-                .accessibilityLabel("Refresh connection")
-            case .none:
-                ProgressView().controlSize(.small)
-            }
-        }
-    }
-
-    private var connectionLabel: some View {
-        HStack(spacing: 6) {
-            Circle().fill(status.color).frame(width: 9, height: 9)
-            Text(status.title)
-                .font(.subheadline.weight(.semibold))
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .accessibilityIdentifier("connection-status-title")
-            if automationPreview || ble.state == .ready || ble.state == .connected {
-                Menu {
-                    Button("Disconnect", role: .destructive) { ble.disconnect() }
-                        .disabled(automationPreview)
-                } label: {
-                    Image(systemName: "ellipsis.circle").frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
-                }
-                .accessibilityLabel("Connection options")
-            } else if !automationPreview && ble.state == .scanning {
-                Button { ble.stopScan() } label: {
-                    Image(systemName: "stop.circle").frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
-                }
-                .accessibilityLabel("Stop scan")
-            }
-        }
-    }
-
     private func sources(_ layout: DashboardLayout) -> some View {
-        LiveDeckSourcesCard(onOpenCenter: { navigate(.updates) }, onNavigate: navigate,
-                            automationPreview: automationPreview, layout: layout)
-            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-            .frame(height: layout.sourcesHeight, alignment: .top)
+        LiveDeckSourcesCard(
+            onOpenCenter: { navigate(.updates) },
+            onNavigate: navigate,
+            automationPreview: automationPreview,
+            layout: layout
+        )
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .frame(height: layout.sourcesHeight, alignment: .top)
     }
 
     private func quickAccess(_ layout: DashboardLayout) -> some View {
-        LiveDeckToolsQuickAccessCard(tools: homeLayout.toolsQuickAccessTiles, layout: layout,
-                                     onNavigate: navigate, onOpenTools: { showTools = true })
+        LiveDeckToolsQuickAccessCard(tools: homeLayout.toolsQuickAccessTiles, layout: layout, onNavigate: navigate)
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             .frame(height: layout.quickHeight, alignment: .top)
     }
-}
 
-enum PocketStyle {
-    static let background = Color(uiColor: UIColor { traits in
-        traits.userInterfaceStyle == .dark
-            ? UIColor(red: 0.084, green: 0.085, blue: 0.094, alpha: 1)
-            : UIColor(red: 0.974, green: 0.965, blue: 0.948, alpha: 1)
-    })
-
-    static func displayName(_ raw: String?) -> String {
-        let name = (raw ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        if name.isEmpty || name.caseInsensitiveCompare("Flipper Zero") == .orderedSame { return "Flipper Zero" }
-        guard name.hasPrefix("Flipper ") else { return name }
-        return String(name.dropFirst("Flipper ".count))
+    private var toolsButton: some View {
+        LiveDeckToolsButton(count: moreTools.count) { showTools = true }
     }
 }
 
 private struct LiveDeckConsoleCard: View {
     @EnvironmentObject private var ble: FlipperBLE
+    @EnvironmentObject private var connection: ConnectionMonitor
     @EnvironmentObject private var control: FlipperControl
+    @EnvironmentObject private var transfer: TransferChannelStore
+    @State private var previewHeight = ConsolePreviewMetrics.minimumHeight
+
     let onScreen: () -> Void
     let onNavigate: (HomeTileID) -> Void
     let automationPreview: Bool
-    let status: ConnectionStatus
+    let previewStatus: ConnectionStatus?
     let rendererFixture: ConsoleRendererFixture?
-    let height: CGFloat
+    let compact: Bool
 
     private var isReady: Bool {
         if let rendererFixture { return rendererFixture == .pixels }
@@ -323,105 +255,288 @@ private struct LiveDeckConsoleCard: View {
         return "Connect Flipper"
     }
 
-    var body: some View {
-        GeometryReader { proxy in
-            let controlsWidth = min(204, max(118, floor(proxy.size.width * 0.39)))
-            HStack(spacing: 10) {
-                Button(action: onScreen) {
-                    screen
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .background(isReady ? Color(red: 1, green: 0.55, blue: 0) : Color(white: 0.1))
-                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        .overlay(alignment: .topTrailing) {
-                            if isReady && automationPreview && rendererFixture == nil {
-                                Image(systemName: "viewfinder")
-                                    .font(.callout.bold())
-                                    .foregroundStyle(Color.black)
-                                    .padding(8)
-                                    .accessibilityHidden(true)
-                            }
-                        }
-                        .modifier(FlipperScreenFreshness(
-                            receivedAt: automationPreview ? .distantFuture : control.lastScreenFrameAt,
-                            status: status))
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Open Flipper screen")
-                .accessibilityValue(!isReady ? placeholderTitle :
-                    (rendererFixture == .pixels ? "Device screen" : "Screen preview"))
-
-                LiveDeckConsoleActionList(height: height, onNavigate: onNavigate)
-                    .frame(width: controlsWidth)
-                    .accessibilityElement(children: .contain)
-                    .accessibilityIdentifier("console-right-controls")
-            }
-            .frame(width: proxy.size.width, height: height)
+    private var displayName: String {
+        #if DEBUG
+        if automationPreview && ProcessInfo.processInfo.arguments.contains("-pocket-long-name-qa") {
+            return "Flipper TUMOFLIP WORKSHOP"
         }
-        .frame(height: height)
+        #endif
+        return automationPreview ? "Flipper TUMOFLIP" : (ble.connectedName ?? "Flipper Zero")
     }
 
-    @ViewBuilder private var screen: some View {
-        if isReady {
-            if automationPreview && rendererFixture == nil {
-                // Bundled one-bit wallpaper, only in the deterministic UI fixture.
-                Image("Dolphin_L1_Laptop_128x51")
-                    .resizable()
-                    .interpolation(.none)
-                    .scaledToFit()
-                    .colorMultiply(Color(red: 1, green: 0.55, blue: 0))
-                    .padding(.horizontal, 8)
-                    .frame(maxHeight: .infinity, alignment: .bottom)
-                    .padding(.bottom, 10)
-            } else {
-                FlipperScreenCanvas(pixels: rendererFixture == .pixels ? ConsoleRendererFixture.samplePixels : control.screenPixels)
+    private var displayedBattery: Int? {
+        automationPreview ? 79 : ble.battery
+    }
+
+    private var tint: Color {
+        status.color
+    }
+
+    private var status: ConnectionStatus {
+        previewStatus ?? (automationPreview ? .ready : connection.status)
+    }
+
+    private var bridgeTitle: String {
+        guard isReady else { return "No bridge" }
+        guard automationPreview || ble.supportsAppBridge else { return "No bridge" }
+        return automationPreview || ble.appBridgeV2 ? "Bridge v2" : "Bridge —"
+    }
+
+    private var channelTitle: String {
+        transfer.activeChannel == .usb ? "USB" : "BLE"
+    }
+
+    private var statusRailFont: Font {
+        .system(size: 12, weight: .semibold, design: .rounded)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: compact ? 4 : 7) {
+            if !compact {
+                Label("FLIPPER CONSOLE", systemImage: "rectangle.on.rectangle")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(Theme.accent)
+                    .tracking(0.8)
+                    .accessibilityAddTraits(.isHeader)
             }
-        } else {
-            VStack(spacing: 7) {
-                Image(systemName: "rectangle.on.rectangle.slash").font(.title3)
-                Text(placeholderTitle).font(.caption.weight(.semibold))
+
+            HStack(alignment: .top, spacing: compact ? 8 : 12) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Button(action: onScreen) {
+                        ZStack {
+                            if isReady {
+                                if automationPreview && rendererFixture == nil {
+                                    LiveDeckPreviewScreen(battery: displayedBattery ?? 0)
+                                        .transition(.opacity)
+                                } else {
+                                    FlipperScreenCanvas(pixels: rendererFixture == .pixels ? ConsoleRendererFixture.samplePixels : control.screenPixels)
+                                        .frame(maxWidth: .infinity)
+                                        .frame(minHeight: 108, maxHeight: .infinity)
+                                        .transition(.opacity)
+                                }
+                            } else {
+                                VStack(spacing: 6) {
+                                    Image(systemName: "rectangle.on.rectangle.slash")
+                                        .font(.title3)
+                                    Text(placeholderTitle)
+                                        .font(.caption.weight(.semibold))
+                                }
+                                .foregroundStyle(Color.white.opacity(0.86))
+                                .multilineTextAlignment(.center)
+                                .padding(.horizontal, 4)
+                                .frame(maxWidth: .infinity)
+                                .frame(minHeight: 108, maxHeight: .infinity)
+                            }
+                        }
+                        .frame(height: previewHeight)
+                        .modifier(FlipperScreenFreshness(
+                            receivedAt: automationPreview ? .distantFuture : control.lastScreenFrameAt,
+                            status: status
+                        ))
+                        .background(isReady ? Color(red: 0.96, green: 0.55, blue: 0.06) : Color.black.opacity(0.9),
+                                    in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .strokeBorder(tint.opacity(0.28), lineWidth: 1)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Open Flipper screen")
+                    .accessibilityValue(!isReady ? placeholderTitle : (rendererFixture == .pixels ? "Device screen" : "Screen preview"))
+                }
+                .frame(maxHeight: .infinity)
+                .layoutPriority(1)
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(displayName)
+                        .font(.callout.weight(.bold))
+                        .accessibilityIdentifier("home-device-name")
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.72)
+
+                    LiveDeckConsoleActionList(onNavigate: onNavigate)
+                }
+                .frame(minWidth: 134, maxWidth: 166, alignment: .leading)
+                .background {
+                    GeometryReader { geometry in
+                        Color.clear.preference(key: ConsoleControlsHeightKey.self, value: geometry.size.height)
+                    }
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("console-right-controls")
             }
-            .foregroundStyle(Color.white.opacity(0.9))
-            .multilineTextAlignment(.center)
-            .padding(.horizontal, 4)
+            .fixedSize(horizontal: false, vertical: true)
+            .onPreferenceChange(ConsoleControlsHeightKey.self, perform: updatePreviewHeight)
+
+            // The status rail belongs to the whole console card, not only the
+            // screen column. A full-width rail keeps longer states such as
+            // "Connecting" readable and leaves room for the battery glyph.
+            HStack(spacing: 0) {
+                HStack(spacing: 4) {
+                    Circle()
+                        .fill(tint)
+                        .frame(width: 6, height: 6)
+                    Text(status.title)
+                        .font(statusRailFont)
+                        .accessibilityIdentifier("connection-status-title")
+                }
+                .frame(maxWidth: .infinity, alignment: .center)
+
+                metadataDivider
+
+                if let battery = displayedBattery {
+                    LiveDeckBattery(level: battery, showsIcon: true, valueFont: statusRailFont)
+                        .frame(maxWidth: .infinity, alignment: .center)
+                    metadataDivider
+                }
+
+                HStack(spacing: 4) {
+                    Image(systemName: transfer.activeChannel.systemImage)
+                        .font(.caption2.weight(.medium))
+                    Text(channelTitle)
+                        .font(statusRailFont)
+                        .accessibilityIdentifier("console-channel")
+                }
+                .frame(maxWidth: .infinity, alignment: .center)
+
+                metadataDivider
+                Text(bridgeTitle)
+                    .font(statusRailFont)
+                    .foregroundStyle(Theme.secondaryText)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .layoutPriority(1)
+                    .frame(maxWidth: .infinity, alignment: .center)
+            }
+            .font(statusRailFont)
+            .foregroundStyle(Color(uiColor: .label).opacity(0.78))
+            .lineLimit(1)
+            .minimumScaleFactor(0.82)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.primary.opacity(0.055), in: Capsule())
+            .overlay {
+                Capsule()
+                    .strokeBorder(tint.opacity(0.22), lineWidth: 1)
+            }
+            .allowsHitTesting(false)
+            .accessibilityElement(children: .contain)
+
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card(tint: tint, padding: compact ? 7 : 10)
+    }
+
+    private func updatePreviewHeight(_ measured: CGFloat) {
+        guard measured.isFinite, measured > 0 else { return }
+        let next = ConsolePreviewMetrics.height(matchingControls: measured)
+        guard next != previewHeight else { return }
+        var transaction = Transaction(animation: nil)
+        transaction.disablesAnimations = true
+        withTransaction(transaction) { previewHeight = next }
+    }
+
+    private var metadataDivider: some View {
+        Text("·")
+            .foregroundStyle(.tertiary)
+            .accessibilityHidden(true)
+    }
+}
+
+private struct ConsoleControlsHeightKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
+    }
+}
+
+/// Stable visual fixture for UI screenshots. A real connected device always
+/// uses the live pixel buffer; the fixture prevents an empty automation buffer
+/// from looking like a broken orange panel during design review.
+private struct LiveDeckPreviewScreen: View {
+    let battery: Int
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 4) {
+                Image(systemName: "rectangle.on.rectangle")
+                Text("TUMOFLIP")
+                Spacer()
+                Text("BLE")
+                Image(systemName: battery > 20 ? "battery.75percent" : "battery.25percent")
+            }
+            .font(.system(size: 8, weight: .bold, design: .monospaced))
+            .padding(.horizontal, 8)
+            .frame(height: 20)
+            .overlay(alignment: .bottom) {
+                Rectangle().fill(Color.black.opacity(0.65)).frame(height: 1)
+            }
+
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("CONNECTED")
+                    Text("APP BRIDGE")
+                }
+                .font(.system(size: 8, weight: .bold, design: .monospaced))
+                Spacer()
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text("READY")
+                    Text("\(battery)%")
+                }
+                .font(.system(size: 8, weight: .bold, design: .monospaced))
+            }
+            .padding(.horizontal, 10)
+            .frame(maxHeight: .infinity)
+        }
+        .foregroundStyle(.black.opacity(0.78))
+        .frame(maxWidth: .infinity)
+        .frame(minHeight: 108, maxHeight: .infinity)
+        .background(
+            LinearGradient(
+                colors: [Color(red: 0.98, green: 0.62, blue: 0.12), Color(red: 0.93, green: 0.48, blue: 0.05)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        )
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Theme.accent.opacity(0.5), lineWidth: 1)
         }
     }
 }
 
 private struct LiveDeckConsoleActionList: View {
-    let height: CGFloat
     let onNavigate: (HomeTileID) -> Void
 
-    var body: some View {
-        Grid(horizontalSpacing: 7, verticalSpacing: 7) {
-            GridRow { key(.info, "info.circle.fill"); key(.files, "folder") }
-            GridRow { key(.apps, "square.grid.2x2.fill"); key(.backup, "clock.arrow.circlepath") }
-        }
-    }
+    private let tiles: [HomeTileID] = [.info, .files, .apps, .backup]
 
-    private func key(_ tile: HomeTileID, _ symbol: String) -> some View {
-        Button { onNavigate(tile) } label: {
-            VStack(spacing: 4) {
-                Image(systemName: symbol)
-                    .font(.system(size: height > 119 ? 21 : 17, weight: .medium))
-                    .accessibilityHidden(true)
-                Text(tile.title)
-                    .font(.subheadline.weight(.semibold))
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 7), GridItem(.flexible(), spacing: 7)], spacing: 7) {
+            ForEach(tiles) { tile in
+                Button { onNavigate(tile) } label: {
+                    VStack(spacing: 3) {
+                        Image(systemName: tile.systemImage)
+                            .font(.subheadline.weight(.medium))
+                        Text(tile.title)
+                            .font(.caption2.weight(.medium))
+                    }
                     .lineLimit(1)
-                    .minimumScaleFactor(0.82)
+                    .foregroundStyle(.primary.opacity(0.82))
+                    .frame(maxWidth: .infinity)
+                    .frame(minHeight: 44)
+                    .padding(.horizontal, 4)
+                    .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(tile == .info ? "Info" : "Open \(tile.title)")
             }
-            .padding(.horizontal, 2)
-            .frame(maxWidth: .infinity)
-            .frame(height: (height - 7) / 2)
-            .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.09), lineWidth: 1)
-            }
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(tile == .info ? "Info" : "Open \(tile.title)")
     }
 }
 
@@ -444,63 +559,555 @@ private struct NearbyFlipperMenu: View {
                 Button("Refresh connection", systemImage: "arrow.clockwise", action: onRefresh)
             }
         } label: {
-            Image(systemName: "wave.3.right")
-                .font(.title2)
-                .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
+            Label("Nearby (\(ble.discovered.count))", systemImage: "wave.3.right")
+                .labelStyle(.titleAndIcon)
         }
         .accessibilityLabel("Nearby Flippers")
         .accessibilityValue("\(ble.discovered.count)")
     }
 }
 
-private struct LiveDeckMetadata: View {
+private struct LiveDeckSourcesCard: View {
     @EnvironmentObject private var ble: FlipperBLE
-    @EnvironmentObject private var transfer: TransferChannelStore
-    let automationPreview: Bool
-    let preparing: Bool
+    @EnvironmentObject private var updates: UpdatesCoordinator
 
-    private var bridge: String {
-        guard !preparing, automationPreview || (ble.state == .ready && ble.supportsAppBridge) else {
-            return "No bridge"
-        }
-        return automationPreview || ble.appBridgeV2 ? "Bridge v2" : "Bridge —"
-    }
+    let onOpenCenter: () -> Void
+    let onNavigate: (HomeTileID) -> Void
+    let automationPreview: Bool
+    let layout: DashboardLayout
 
     var body: some View {
-        let usb = transfer.activeChannel == .usb
-        let active = automationPreview || ble.state == .ready || ble.state == .connected || usb
-        HStack(spacing: 0) {
+        VStack(spacing: 0) {
             HStack(spacing: 6) {
-                Circle().fill(active ? Theme.success : Theme.secondaryText)
-                    .frame(width: 8, height: 8)
-                Text(usb ? "USB" : "BLE")
+                Label("SOURCES", systemImage: "square.stack.3d.up")
+                    .font(.caption.weight(.bold))
+                    .tracking(0.5)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+                Button(action: onOpenCenter) {
+                    HStack(spacing: 4) {
+                        Text("Open center")
+                        Image(systemName: "chevron.right").font(.caption2.bold())
+                    }
+                    .font(.caption.weight(.semibold))
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Open updates center")
+                .accessibilityIdentifier("updates-open-center")
             }
-            .frame(maxWidth: .infinity)
-            Divider().frame(height: 13)
-            Text(bridge)
-                .frame(maxWidth: .infinity)
-            Divider().frame(height: 13)
-            Group {
-                if let level = automationPreview ? 79 : ble.battery {
-                    LiveDeckBattery(level: level)
-                } else {
-                    Label("—", systemImage: "battery.0")
-                        .foregroundStyle(Theme.secondaryText)
-                        .accessibilityLabel("Battery unavailable")
+            .foregroundStyle(Theme.accent)
+            .padding(.horizontal, 4)
+            .lineLimit(1)
+            .minimumScaleFactor(0.86)
+
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6),
+                                    count: layout.gridSources ? 2 : 1), spacing: 0) {
+                source("Firmware", "Device release channel", "cpu", firmwareStatus, .firmware, "firmware")
+                source("FW Packages", "Firmware add-ons", "shippingbox", packageStatus, .packages, "packages")
+                source("Community Apps", "Community Pack", "square.grid.2x2", communityStatus, .communityApps, "community")
+                source("ESP32", "Board firmware", "memorychip", esp32Status, .esp32, "esp32")
+            }
+        }
+        .padding(.horizontal, 8)
+        .padding(.bottom, 8)
+        .card(tint: Theme.accent, padding: 0)
+    }
+
+    private func source(_ title: String, _ subtitle: String, _ symbol: String,
+                        _ status: LiveDeckSourceStatus, _ destination: HomeTileID, _ id: String) -> some View {
+        Button { onNavigate(destination) } label: {
+            LiveDeckSourceRow(title: title, subtitle: subtitle, status: status,
+                              systemImage: symbol, layout: layout)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(title), \(status.title)")
+        .accessibilityIdentifier("updates-source-\(id)")
+    }
+
+    private var firmwareStatus: LiveDeckSourceStatus {
+        if automationPreview {
+            return .ready("Ready")
+        }
+
+        guard updates.firmware.hasBeenOpened else {
+            return .waiting("On demand")
+        }
+
+        switch updates.firmware.phase {
+        case .loading, .preparing, .verifying:
+            return .loading(.init(kind: .checking))
+        case .downloading(_, let fraction):
+            return .loading(.init(kind: .downloading, progress: fraction))
+        case .staging(_, _, let doneBytes, let totalBytes):
+            let progress = totalBytes > 0 ? Double(doneBytes) / Double(totalBytes) : nil
+            return .loading(.init(
+                kind: .transferring,
+                progress: progress,
+                progressText: progress.map(Self.percentText)
+            ))
+        case .failed:
+            return .attention("Retry")
+        case .done:
+            return .ready("Ready")
+        case .idle, .ready:
+            return ble.state == .ready ? .ready("Ready") : .waiting("Waiting")
+        }
+    }
+
+    private var packageStatus: LiveDeckSourceStatus {
+        switch updates.packages.phase {
+        case .checking:
+            return .loading(.init(kind: .checking))
+        case .syncingCatalog:
+            return .loading(.init(kind: .transferring, label: "Syncing catalog"))
+        case .downloading:
+            return .loading(.init(kind: .downloading))
+        case .installing(let done, let total, let file):
+            return .loading(packageActivity(done: done, total: total, file: file))
+        case .cleaning(let done, let total, _):
+            return .loading(.init(
+                kind: .cleaning,
+                progress: Self.fraction(done: done, total: total),
+                progressText: Self.countText(done: done, total: total),
+                label: "Cleaning"
+            ))
+        case .failed:
+            return .attention("Retry")
+        case .done, .ready:
+            return updates.packages.manifest != nil ? .ready("Ready") : .waiting("On demand")
+        case .idle:
+            return updates.packages.manifest != nil ? .ready("Ready") : .waiting("On demand")
+        }
+    }
+
+    private var communityStatus: LiveDeckSourceStatus {
+        switch updates.plugins.phase {
+        case .fetching:
+            return .loading(.init(kind: .checking))
+        case .downloading:
+            return .loading(.init(kind: .downloading))
+        case .scanning(let done, let total):
+            return .loading(.init(
+                kind: .checking,
+                progress: Self.fraction(done: done, total: total),
+                progressText: Self.countText(done: done, total: total)
+            ))
+        case .installing(let done, let total):
+            if let detail = updates.plugins.installDetail,
+               detail.total > 0,
+               detail.sent < detail.total {
+                let progress = Double(detail.sent) / Double(detail.total)
+                return .loading(.init(
+                    kind: .transferring,
+                    progress: progress,
+                    progressText: Self.percentText(progress)
+                ))
+            }
+            return .loading(.init(
+                kind: .installing,
+                progress: Self.fraction(done: done, total: total),
+                progressText: Self.countText(done: done, total: total)
+            ))
+        case .cleaning(let done, let total):
+            return .loading(.init(
+                kind: .cleaning,
+                progress: Self.fraction(done: done, total: total),
+                progressText: Self.countText(done: done, total: total),
+                label: "Cleaning"
+            ))
+        case .verifying(let done, let total), .reviewingRoutes(let done, let total):
+            return .loading(.init(
+                kind: .checking,
+                progress: Self.fraction(done: done, total: total),
+                progressText: Self.countText(done: done, total: total)
+            ))
+        case .failed:
+            return .attention("Retry")
+        case .needsBaseline:
+            return .attention("Review")
+        case .done, .idle:
+            if updates.plugins.validating { return .loading(.init(kind: .checking)) }
+            if !updates.plugins.pendingProtectedReview.isEmpty ||
+                updates.plugins.cleanupReviewCount > 0 || updates.plugins.uncheckedCleanupCount > 0 {
+                return .attention("Review")
+            }
+            if !updates.plugins.updates.isEmpty { return .ready("Updates") }
+            if updates.plugins.cleanupActionCount > 0 { return .attention("Clean Up") }
+            if case .done = updates.plugins.phase { return .ready("Ready") }
+            return .waiting("On demand")
+        }
+    }
+
+    private var esp32Status: LiveDeckSourceStatus {
+        let updater = updates.esp32
+        if updater.busy {
+            let status = updater.status?.lowercased() ?? ""
+            let progressText = updater.progressText ?? updater.progress.map(Self.percentText)
+            if status.contains("download") {
+                return .loading(.init(
+                    kind: .downloading,
+                    progress: updater.progress,
+                    progressText: progressText
+                ))
+            }
+            if status.contains("writ") || status.contains("staging") || status.contains("upload") {
+                return .loading(.init(
+                    kind: .transferring,
+                    progress: updater.progress,
+                    progressText: progressText
+                ))
+            }
+            return .loading(.init(kind: .checking))
+        }
+        if updater.manifestError != nil || (updater.latestTag == nil && updater.status != nil) {
+            return .attention("Retry")
+        }
+        if updater.updateAvailable {
+            return .ready("Updates")
+        }
+        if updater.latestTag != nil {
+            return .ready("Ready")
+        }
+        return .waiting("On demand")
+    }
+
+    private func packageActivity(
+        done: Int,
+        total: Int,
+        file: String
+    ) -> LiveDeckSourceActivity {
+        let lowercased = file.lowercased()
+        let progress = Self.fraction(done: done, total: total)
+        let count = Self.countText(done: done, total: total)
+
+        if lowercased.hasPrefix("uploading") {
+            let transferProgress = lowercased
+                .split(separator: "·")
+                .last
+                .flatMap { token -> Double? in
+                    let value = token.trimmingCharacters(in: .whitespaces)
+                    guard value.hasSuffix("%"), let percent = Double(value.dropLast()) else { return nil }
+                    return percent / 100
+                }
+            return .init(
+                kind: .transferring,
+                progress: transferProgress ?? progress,
+                progressText: transferProgress.map(Self.percentText) ?? count
+            )
+        }
+        if lowercased.hasPrefix("verifying") {
+            return .init(kind: .checking, progress: progress, progressText: count)
+        }
+        return .init(kind: .installing, progress: progress, progressText: count)
+    }
+
+    private static func fraction(done: Int, total: Int) -> Double? {
+        guard total > 0 else { return nil }
+        return min(1, max(0, Double(done) / Double(total)))
+    }
+
+    private static func countText(done: Int, total: Int) -> String {
+        guard total > 0 else { return "" }
+        return "\(min(total, max(0, done)))/\(total)"
+    }
+
+    private static func percentText(_ progress: Double) -> String {
+        "\(Int((min(1, max(0, progress)) * 100).rounded()))%"
+    }
+}
+
+private struct LiveDeckSourceRow: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    let title: String
+    let subtitle: String
+    let status: LiveDeckSourceStatus
+    let systemImage: String
+    let layout: DashboardLayout
+
+    var body: some View {
+        HStack(spacing: layout.gridSources ? 6 : 10) {
+            if !layout.narrowSources {
+                Image(systemName: systemImage)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.accent)
+                    .frame(width: layout.gridSources ? 17 : 22)
+            }
+
+            VStack(alignment: .leading, spacing: 1) {
+                Text(layout.narrowSources && title == "Community Apps" ? "Community" : title)
+                    .font(layout.gridSources ? .caption.weight(.semibold) : .subheadline.weight(.medium))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                if layout.gridSources {
+                    statusView
+                } else if layout.sourceHeight >= 48 && status.activity == nil {
+                    Text(subtitle)
+                        .font(.caption)
+                        .foregroundStyle(Color(uiColor: .secondaryLabel))
+                        .lineLimit(1)
                 }
             }
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if !layout.gridSources { statusView }
         }
-        .font(.subheadline.weight(.semibold))
-        .lineLimit(1)
-        .minimumScaleFactor(0.75)
-        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .padding(.horizontal, layout.gridSources ? 4 : 6)
+        .frame(maxWidth: .infinity)
+        .frame(height: layout.sourceHeight)
+        .overlay(alignment: .top) {
+            Rectangle().fill(Color(uiColor: .separator)).opacity(0.55)
+                .frame(height: 0.5)
+                .accessibilityHidden(true)
+        }
+        .contentShape(Rectangle())
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: status)
+    }
+
+    @ViewBuilder
+    private var statusView: some View {
+        if let activity = status.activity {
+            LiveDeckSourceActivityView(activity: activity)
+                .transition(.opacity.combined(with: .scale(scale: 0.92)))
+        } else {
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(status.tint)
+                    .frame(width: 6, height: 6)
+                Text(status.title)
+                    .font(.caption.weight(.regular))
+                    .foregroundStyle(status.tint == .secondary ? Theme.secondaryText : status.tint)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.72)
+            }
+            .fixedSize(horizontal: !layout.gridSources, vertical: false)
+        }
+    }
+}
+
+private struct LiveDeckSourceActivityView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isSpinning = false
+
+    let activity: LiveDeckSourceActivity
+
+    var body: some View {
+        HStack(spacing: 5) {
+            ZStack {
+                Circle()
+                    .stroke(Theme.accent.opacity(0.18), lineWidth: 2)
+
+                if let progress = activity.normalizedProgress {
+                    Circle()
+                        .trim(from: 0, to: progress)
+                        .stroke(
+                            Theme.accent,
+                            style: StrokeStyle(lineWidth: 2, lineCap: .round)
+                        )
+                        .rotationEffect(.degrees(-90))
+                        .animation(
+                            reduceMotion ? nil : .easeInOut(duration: 0.2),
+                            value: progress
+                        )
+                } else {
+                    Circle()
+                        .trim(from: 0.08, to: 0.72)
+                        .stroke(
+                            Theme.accent,
+                            style: StrokeStyle(lineWidth: 2, lineCap: .round)
+                        )
+                        .rotationEffect(.degrees(isSpinning && !reduceMotion ? 360 : 0))
+                        .animation(
+                            reduceMotion ? nil : .linear(duration: 0.9).repeatForever(autoreverses: false),
+                            value: isSpinning
+                        )
+                }
+
+                Image(systemName: activity.kind.systemImage)
+                    .font(.system(size: 7, weight: .bold))
+                    .foregroundStyle(Theme.accent)
+            }
+            .frame(width: 18, height: 18)
+
+            ViewThatFits(in: .horizontal) {
+                Text(activity.displayTitle).fixedSize(horizontal: true, vertical: false)
+                Text(activity.progressText.flatMap { $0.isEmpty ? nil : $0 } ?? activity.label)
+                    .minimumScaleFactor(0.82)
+            }
+            .font(.caption.weight(.medium))
+            .foregroundStyle(Theme.accent)
+            .lineLimit(1)
+            .contentTransition(.numericText())
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(activity.displayTitle)
+        .onAppear {
+            if !reduceMotion { isSpinning = true }
+        }
+    }
+}
+
+struct LiveDeckToolsQuickAccessCard: View {
+    let tools: [HomeToolSpec]
+    let layout: DashboardLayout
+    let onNavigate: (HomeTileID) -> Void
+
+    var body: some View {
+        let columns = layout.toolColumns
+        VStack(alignment: .leading, spacing: 6) {
+            if !layout.iconTools {
+                Label("QUICK ACCESS", systemImage: "square.grid.3x2")
+                    .font(.caption.weight(.bold))
+                    .tracking(0.5)
+                    .foregroundStyle(Theme.accent)
+                    .frame(height: 16)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            if tools.isEmpty {
+                Text("Pin tools in Settings → Home dashboard.")
+                    .font(.caption)
+                    .foregroundStyle(Theme.secondaryText)
+            } else {
+                Grid(horizontalSpacing: layout.iconTools ? 2 : 6, verticalSpacing: 6) {
+                    ForEach(Array(stride(from: 0, to: tools.count, by: columns)), id: \.self) { start in
+                        GridRow {
+                            ForEach(tools[start..<min(start + columns, tools.count)]) { tool in
+                                toolButton(tool)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card(padding: layout.iconTools ? 6 : 7)
+    }
+
+    private func toolButton(_ tool: HomeToolSpec) -> some View {
+        Button { onNavigate(tool.id) } label: {
+            VStack(spacing: 3) {
+                Image(systemName: tool.systemImage)
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(tool.tint)
+                if !layout.iconTools {
+                    Text(tool.title)
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(layout.toolHeight >= 60 ? 2 : 1)
+                        .minimumScaleFactor(0.77)
+                }
+            }
+            .padding(.horizontal, 2)
+            .frame(maxWidth: .infinity)
+            .frame(height: layout.toolHeight)
+            .background(Color.primary.opacity(0.045),
+                        in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Open \(tool.title)")
+        .accessibilityShowsLargeContentViewer { Label(tool.title, systemImage: tool.systemImage) }
+    }
+}
+
+private struct LiveDeckToolsButton: View {
+    let count: Int
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Image(systemName: "folder.fill")
+                Text("TOOLS").tracking(0.7)
+                Spacer()
+                Text("\(count)").monospacedDigit().foregroundStyle(Color(uiColor: .secondaryLabel))
+                Image(systemName: "chevron.up")
+            }
+            .font(.caption.weight(.bold))
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .foregroundStyle(Theme.accent)
+            .padding(.horizontal, 16)
+            .frame(maxWidth: .infinity)
+            .frame(height: 44)
+            .background(.regularMaterial, in: Capsule())
+            .overlay(Capsule().strokeBorder(Theme.accent.opacity(0.25), lineWidth: 1))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Tools")
+        .accessibilityValue("\(count) available, collapsed")
+    }
+}
+
+struct LiveDeckToolsPanel: View {
+    let tools: [HomeToolSpec]
+    let wide: Bool
+    @Binding var isOpen: Bool
+    let onNavigate: (HomeTileID) -> Void
+
+    var body: some View {
+        let columns = wide ? 4 : 2
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Label("MORE TOOLS", systemImage: "folder")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(Theme.accent)
+                Spacer(minLength: 4)
+                Text("\(tools.count) available")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Button { isOpen = false } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.title2)
+                        .foregroundStyle(.secondary)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Close tools")
+            }
+            if tools.isEmpty {
+                Text("All tools are in Quick Access.").font(.subheadline)
+            } else {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: columns),
+                          spacing: 6) {
+                    ForEach(tools) { tool in
+                        Button {
+                            isOpen = false
+                            onNavigate(tool.id)
+                        } label: {
+                            Label(tool.title, systemImage: tool.systemImage)
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .lineLimit(2)
+                                .minimumScaleFactor(0.85)
+                                .multilineTextAlignment(.leading)
+                                .padding(.horizontal, 8)
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 10))
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Open \(tool.title)")
+                    }
+                }
+            }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .padding(.horizontal, 12)
+        .padding(.bottom, 12)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .accessibilityAction(.escape) { isOpen = false }
     }
 }
 
 private struct LiveDeckBattery: View {
     let level: Int
+    var showsIcon = true
+    var valueFont: Font = .caption2.weight(.bold)
 
     private var tint: Color {
         level <= 15 ? Theme.danger : level <= 30 ? Theme.accent : Theme.success
@@ -508,11 +1115,14 @@ private struct LiveDeckBattery: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            Image(systemName: batteryImage)
-                .symbolRenderingMode(.palette)
-                .foregroundStyle(tint, Color.primary)
-            Text("\(level)%").monospacedDigit()
+            if showsIcon {
+                Image(systemName: batteryImage)
+                    .font(.caption.weight(.semibold))
+            }
+            Text("\(level)%")
+                .font(valueFont)
         }
+        .foregroundStyle(tint)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Battery \(level) percent")
     }
@@ -524,6 +1134,102 @@ private struct LiveDeckBattery: View {
         case ...60: return "battery.50"
         case ...85: return "battery.75"
         default: return "battery.100"
+        }
+    }
+}
+
+private enum LiveDeckSourceActivityKind: Equatable {
+    case checking
+    case downloading
+    case transferring
+    case installing
+    case cleaning
+
+    var defaultLabel: String {
+        switch self {
+        case .checking: return "Checking"
+        case .downloading: return "Downloading"
+        case .transferring: return "Transferring"
+        case .installing: return "Installing"
+        case .cleaning: return "Cleaning"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .checking: return "magnifyingglass"
+        case .downloading: return "arrow.down.circle"
+        case .transferring: return "arrow.up.arrow.down.circle"
+        case .installing: return "checkmark.circle"
+        case .cleaning: return "trash"
+        }
+    }
+}
+
+private struct LiveDeckSourceActivity: Equatable {
+    let kind: LiveDeckSourceActivityKind
+    let progress: Double?
+    let progressText: String?
+    let label: String
+
+    init(
+        kind: LiveDeckSourceActivityKind,
+        progress: Double? = nil,
+        progressText: String? = nil,
+        label: String? = nil
+    ) {
+        self.kind = kind
+        self.progress = progress
+        self.progressText = progressText
+        self.label = label ?? kind.defaultLabel
+    }
+
+    var normalizedProgress: CGFloat? {
+        progress.map { CGFloat(min(1, max(0, $0))) }
+    }
+
+    var displayTitle: String {
+        guard let progressText, !progressText.isEmpty else { return label }
+        return "\(label) \(progressText)"
+    }
+}
+
+private enum LiveDeckSourceStatus: Equatable {
+    case ready(String)
+    case loading(LiveDeckSourceActivity)
+    case waiting(String)
+    case attention(String)
+
+    var title: String {
+        switch self {
+        case .ready(let value), .waiting(let value), .attention(let value): return value
+        case .loading(let activity): return activity.displayTitle
+        }
+    }
+
+    var activity: LiveDeckSourceActivity? {
+        if case .loading(let activity) = self { return activity }
+        return nil
+    }
+
+    var tint: Color {
+        switch self {
+        case .ready: return Theme.success
+        case .loading: return Theme.accent
+        case .waiting: return .secondary
+        case .attention: return Theme.danger
+        }
+    }
+}
+
+private extension PluginUpdater {
+    var isBusy: Bool {
+        if validating { return true }
+        switch phase {
+        case .fetching, .downloading, .scanning, .installing, .cleaning, .verifying, .reviewingRoutes:
+            return true
+        default:
+            return false
         }
     }
 }
