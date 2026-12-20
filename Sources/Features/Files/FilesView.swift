@@ -401,7 +401,7 @@ struct FilesView: View {
                     Task { await vm.load("/ext") }
                 }
             }
-            .onChange(of: transfer.activeChannel) { _ in
+            .onChange(of: transfer.activeChannel) {
                 vm.useStorage(transfer.activeStore)
                 if canBrowse { Task { await vm.load("/ext") } }
             }

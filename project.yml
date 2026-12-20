@@ -2,7 +2,7 @@ name: UnleashedCompanion
 options:
   bundleIdPrefix: com.tumoflip
   deploymentTarget:
-    iOS: "17.0"
+    iOS: "27.0"
   createIntermediateGroups: true
 
 packages:

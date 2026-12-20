@@ -276,7 +276,7 @@ struct DeviceInfoView: View {
                             Image(systemName: entry.ok ? "checkmark.circle" : "xmark.circle")
                                 .font(.caption2)
                                 .foregroundStyle(entry.ok ? Color.secondary : Theme.accent)
-                            Text("\(entry.codeLabel) · \(entry.command)")
+                            Text(verbatim: "\(entry.codeLabel) · \(entry.command)")
                                 .font(.system(.caption2, design: .monospaced))
                                 .foregroundStyle(.secondary)
                         }
