@@ -3,13 +3,6 @@ import SwiftUI
 @testable import UnleashedCompanion
 
 final class CompanionLayoutTests: XCTestCase {
-    func testDisplayNameOnlyStripsTheWellKnownBluetoothPrefix() {
-        XCTAssertEqual(PocketStyle.displayName(" Flipper TUMOFLIP "), "TUMOFLIP")
-        XCTAssertEqual(PocketStyle.displayName("Comfy"), "Comfy")
-        XCTAssertEqual(PocketStyle.displayName("Flipper Zero"), "Flipper Zero")
-        XCTAssertEqual(PocketStyle.displayName(nil), "Flipper Zero")
-    }
-
     @MainActor
     func testUnpinnedToolsFitInTheDrawerWithoutScrolling() throws {
         let all = HomeToolCatalog.all
@@ -213,22 +206,23 @@ final class CompanionLayoutTests: XCTestCase {
         }
     }
 
-    func testFewerPinsMakeRoomWithoutReorderingTheUpdateGrid() {
+    func testThreePinnedToolsLeaveSpaceForTheCatalog() {
         let size = CGSize(width: 375, height: 615)
         let few = DashboardLayout(size: size, type: .large, toolCount: 3)
         let all = DashboardLayout(size: size, type: .large, toolCount: 6)
-        XCTAssertEqual(few.sourcesHeight, few.sectionHeight + 2 * few.sourceHeight)
-        XCTAssertEqual(all.sourcesHeight, all.sectionHeight + 2 * all.sourceHeight)
-        XCTAssertGreaterThanOrEqual(few.sourceHeight, all.sourceHeight)
+        XCTAssertFalse(few.gridSources)
+        XCTAssertTrue(all.gridSources)
         XCTAssertLessThan(few.quickHeight, all.quickHeight)
     }
 
     func testTypicalPhonePreservesTheMirrorAndVisibleLabels() {
         let layout = DashboardLayout(size: CGSize(width: 390, height: 714), type: .large)
-        XCTAssertGreaterThanOrEqual(layout.previewHeight, 120)
+        XCTAssertFalse(layout.compact)
+        XCTAssertEqual(layout.consoleHeight, 200)
         XCTAssertFalse(layout.iconTools)
+        XCTAssertFalse(layout.gridSources)
         XCTAssertEqual(layout.toolColumns, 3)
-        XCTAssertGreaterThanOrEqual(layout.toolHeight, 72)
+        XCTAssertGreaterThanOrEqual(layout.toolHeight, 54)
         XCTAssertLessThanOrEqual(layout.requiredHeight, 714)
     }
 }

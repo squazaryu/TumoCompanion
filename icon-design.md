@@ -28,7 +28,10 @@ PNG art at 84, 168 and 252 px for the featured pair (light + dark) and 48,
 Generate the Xcode project from project.yml, then run PocketIconOptionTests
 and PocketIconUITests on an isolated simulator.
 
-## Shortcuts
+## Previous Pocket Home artwork (1.13.7)
+
+1.13.8 restores the 1.13.6 Home controls and system symbols. The launcher
+registry and the alternate app icon picker above remain independent of Home.
 
 The ten Pocket tool image sets are flat pixel-art miniatures with true alpha.
 Each contains 1×, 2× and 3× exports with tight transparent margins. Use the

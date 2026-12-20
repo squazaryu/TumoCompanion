@@ -79,8 +79,8 @@ final class ConnectionStatusUITests: XCTestCase {
         // Compare projected bounds directly; rounding can invent an extra point.
         XCTAssertEqual(preview.frame.height, max(108, controls.frame.height), accuracy: 1,
                        "The window must use the measured right column, not flexible intrinsic content")
-        XCTAssertEqual(preview.frame.minY, info.frame.minY, accuracy: 1,
-                       "The device name now belongs above both columns")
+        XCTAssertEqual(preview.frame.minY, controls.frame.minY, accuracy: 1,
+                       "Preview must start at the top of the name and actions column")
         XCTAssertEqual(preview.frame.maxY, backup.frame.maxY, accuracy: 1,
                        "Preview bottom must align with the right column, not stop early")
         XCTAssertGreaterThan(info.frame.minX, preview.frame.maxX,
@@ -165,14 +165,15 @@ final class ConnectionStatusUITests: XCTestCase {
     private func assertHomeBounds(_ app: XCUIApplication) {
         let name = app.staticTexts["home-device-name"]
         let status = app.staticTexts["connection-status-title"]
-        XCTAssertEqual(name.label, "TUMOFLIP")
-        let bounds = app.frame
-        XCTAssertTrue(bounds.contains(name.frame))
-        XCTAssertTrue(bounds.contains(status.frame))
-        XCTAssertLessThanOrEqual(name.frame.maxX, status.frame.minX, "Status overlaps the device name")
-        XCTAssertEqual(name.frame.midY, status.frame.midY, accuracy: 2)
-        let top = min(app.buttons["Open Flipper screen"].frame.minY, app.buttons["Info"].frame.minY)
-        XCTAssertLessThanOrEqual(max(name.frame.maxY, status.frame.maxY), top)
+        let preview = app.buttons["Open Flipper screen"].frame
+        let info = app.buttons["Info"].frame
+        XCTAssertEqual(name.label, "Flipper TUMOFLIP")
+        XCTAssertTrue(app.frame.contains(name.frame))
+        XCTAssertTrue(app.frame.contains(status.frame))
+        XCTAssertGreaterThan(name.frame.minX, preview.maxX)
+        XCTAssertLessThanOrEqual(name.frame.maxY, info.minY)
+        XCTAssertGreaterThanOrEqual(status.frame.minY, preview.maxY - 0.5)
+        XCTAssertLessThanOrEqual(status.frame.maxY, app.buttons["updates-open-center"].frame.minY)
         XCTAssertFalse(app.scrollViews.firstMatch.exists)
         let bar = app.tabBars.firstMatch.frame
         for id in ["Tools", "updates-source-community", "updates-source-esp32"] {

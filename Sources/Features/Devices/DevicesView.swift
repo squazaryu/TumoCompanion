@@ -12,9 +12,22 @@ struct DevicesView: View {
                 LiveDeckHomeView(path: $path, refreshAction: refreshConnection)
                     .navigationTitle("Home")
                     .navigationBarTitleDisplayMode(.inline)
-                    // Home owns its compact connection header. Pushed views
-                    // still use the system navigation bar and back action.
-                    .toolbar(path.isEmpty ? .hidden : .visible, for: .navigationBar)
+                    // The fixed dashboard shares the navigation bar's surface.
+                    .toolbarBackground(.hidden, for: .navigationBar)
+                    .toolbar {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            if ble.state == .connected || ble.state == .ready {
+                                Button("Disconnect") { ble.disconnect() }
+                            } else if ble.state == .scanning {
+                                Button {
+                                    ble.stopScan()
+                                } label: {
+                                    Image(systemName: "stop.circle")
+                                }
+                                .accessibilityLabel("Stop scan")
+                            }
+                        }
+                    }
                     .onAppear {
                         if ble.state == .disconnected { ble.autoConnect() }
                         control.startScreenStream(for: .home)

@@ -6,7 +6,7 @@
 
 **A native iOS companion for Flipper Zero** — BLE/USB SD file access, screen mirror, Sub-GHz/NFC, a Sber smart-relay failsafe, Marauder log analysis, ESP32 firmware flashing, and live Claude Code status on your Flipper.
 
-![version](https://img.shields.io/badge/version-1.13.7-F36E12)
+![version](https://img.shields.io/badge/version-1.13.8-F36E12)
 ![platform](https://img.shields.io/badge/iOS-27%2B-black?logo=apple)
 ![SwiftUI](https://img.shields.io/badge/SwiftUI-5.9-orange?logo=swift)
 ![transport](https://img.shields.io/badge/transport-BLE%20%2B%20USB%20SD-blue?logo=bluetooth)
@@ -32,7 +32,7 @@
 
 ## Install (Feather / AltStore)
 
-**1.13.7 requires iOS 27.0 or later.** For iOS 17–26, keep
+**1.13.8 requires iOS 27.0 or later.** For iOS 17–26, keep
 [1.13.6 (298)](https://github.com/squazaryu/TumoCompanion/releases/tag/v1.13.6).
 It remains in the same source's version history.
 
@@ -114,7 +114,7 @@ See the [Field Kit guide](docs/field-kit.md) and [1.12.0 release notes](docs/rel
 - **all-the-plugins** auto-updater and ~daily background notifications for new plugin packs and ESP32 firmware (local only, no account).
 - **Live Activity** for installs (plugin packs *and* firmware packages) — live per-file progress on the lock screen and Dynamic Island, with a screen-awake/background guard. If iOS exhausts its finite background window, the active BLE write stops at a safe boundary and can be retried without promoting a partial file.
 - **Live Activity** — accurate install progress on the Lock Screen and Dynamic Island for firmware packages, firmware staging, and plugin installs.
-- A fixed Home screen puts your six Quick Access shortcuts above a two-by-two Updates grid. Open **Tools** for the rest. **Settings → Personalization → App icon** offers Dolphin and Tide in addition to Classic Light, Classic Dark and both Clear styles.
+- Home restores the 1.13.6 dashboard: **Flipper Console**, **Sources**, **Quick Access** and **Tools** fit on one screen. **Settings → Personalization → App icon** retains Dolphin, Tide, Classic Light, Classic Dark and both Clear styles.
 
 ## App Bridge (FAB1 / FAB2)
 
