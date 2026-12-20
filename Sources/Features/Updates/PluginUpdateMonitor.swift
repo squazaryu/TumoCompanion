@@ -157,10 +157,21 @@ enum PluginUpdateMonitor {
         return allSucceeded
     }
 
+    static func performBackgroundRefresh(
+        scheduleNext: () async -> Bool = { await schedule().value },
+        refresh: () async -> Bool = { await check() }
+    ) async -> Bool {
+        // iOS may suspend us immediately after setTaskCompleted. Await the
+        // submission first, but still do this refresh if the next is denied.
+        let scheduled = await scheduleNext()
+        guard !Task.isCancelled else { return false }
+        let refreshed = await refresh()
+        return scheduled && refreshed && !Task.isCancelled
+    }
+
     private static func handle(_ task: BGAppRefreshTask) {
-        schedule()
         let work = Task {
-            let success = await check()
+            let success = await performBackgroundRefresh()
             task.setTaskCompleted(success: success)
         }
         task.expirationHandler = { work.cancel() }

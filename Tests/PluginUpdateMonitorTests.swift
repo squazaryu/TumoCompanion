@@ -24,6 +24,42 @@ final class PluginUpdateMonitorTests: XCTestCase {
         XCTAssertFalse(accepted)
     }
 
+    func testRefreshWaitsForSubmissionAndStillChecksAfterDenial() async {
+        for accepted in [true, false] {
+            var events: [String] = []
+            let result = await PluginUpdateMonitor.performBackgroundRefresh(
+                scheduleNext: {
+                    await Task.yield()
+                    events.append("submitted")
+                    return accepted
+                },
+                refresh: {
+                    events.append("checked")
+                    return true
+                }
+            )
+            XCTAssertEqual(events, ["submitted", "checked"])
+            XCTAssertEqual(result, accepted)
+        }
+    }
+
+    func testExpiredBackgroundRefreshDoesNotStartAnotherCheck() async {
+        let work = Task {
+            await PluginUpdateMonitor.performBackgroundRefresh(
+                scheduleNext: {
+                    withUnsafeCurrentTask { $0?.cancel() }
+                    return true
+                },
+                refresh: {
+                    XCTFail("Expired background task must not start a network check")
+                    return true
+                }
+            )
+        }
+        let success = await work.value
+        XCTAssertFalse(success)
+    }
+
     func testChangedTagIsStoredOnlyAfterNotificationSucceeds() async throws {
         let suite = "PluginUpdateMonitorTests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
