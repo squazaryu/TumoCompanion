@@ -59,35 +59,73 @@ final class LiveDeckHomeUITests: XCTestCase {
         guard tools.waitForExistence(timeout: 6) else { return XCTFail("No tools button") }
         let preview = app.buttons["Open Flipper screen"]
         let initial = preview.frame
-        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        shot.name = "Dashboard \(appearance) \(size) \(landscape ? "wide" : "portrait")"
-        shot.lifetime = .keepAlways
-        add(shot)
+        capturePage("Dashboard \(appearance) \(size) \(landscape ? "wide" : "portrait")")
         if landscape { XCTAssertGreaterThan(app.frame.width, app.frame.height) }
-        XCTAssertEqual(app.scrollViews.count, 0, "Home should not be scrollable")
-        let tabBar = app.tabBars.firstMatch.frame
-        XCTAssertLessThanOrEqual(tools.frame.maxY, tabBar.minY - 2, "Tools must sit above the floating tab bar: \(tools.frame) vs \(tabBar)")
-        let actions = ["Open Flipper screen", "Info", "Open Files", "Open Apps", "Open Backup",
-                       "updates-open-center", "updates-source-firmware", "updates-source-packages",
-                       "updates-source-community", "updates-source-esp32", "Open Field Services",
-                       "Open Field Reports", "Open Field Kit", "Open WiFi Survey", "Open AI Radar",
-                       "Open Spectrum", "Tools"]
-        let buttons = actions.map { app.buttons[$0] }
-        var frames = [CGRect]()
-        for (name, button) in zip(actions, buttons) {
-            guard button.exists else { XCTFail("Missing \(name)"); continue }
-            let frame = button.frame
-            XCTAssertTrue(button.isHittable, name)
-            XCTAssertTrue(app.frame.contains(frame), "\(name) \(frame)")
-            XCTAssertGreaterThanOrEqual(frame.height, 44, name)
-            XCTAssertGreaterThanOrEqual(frame.width, 44, name)
-            for other in frames {
-                XCTAssertFalse(frame.insetBy(dx: 0.5, dy: 0.5).intersects(other), "\(name) \(frame) overlaps \(other)")
-            }
-            frames.append(frame)
-        }
+        assertDashboardGeometry(app, landscape: landscape)
         app.swipeUp()
         XCTAssertEqual(preview.frame.minY, initial.minY, accuracy: 1)
+    }
+
+    private func assertDashboardGeometry(_ app: XCUIApplication, landscape: Bool = false) {
+        XCTAssertEqual(app.scrollViews.count, 0, "Home should not be scrollable")
+        let tabBar = app.tabBars.firstMatch.frame
+        let bounds = app.frame
+        let shortcuts = ["Open Field Services", "Open Field Reports", "Open Field Kit",
+                         "Open WiFi Survey", "Open AI Radar", "Open Spectrum"]
+        let sources = ["updates-source-firmware", "updates-source-packages",
+                       "updates-source-community", "updates-source-esp32"]
+        let actions = ["Open Flipper screen", "Info", "Open Files", "Open Apps", "Open Backup",
+                       "Tools", "updates-open-center"] + shortcuts + sources
+        var frames = [String: CGRect]()
+        for name in actions {
+            let button = app.buttons[name]
+            guard button.exists else { return XCTFail("Missing \(name)") }
+            let frame = button.frame
+            if !button.isHittable {
+                let hierarchy = XCTAttachment(string: app.debugDescription)
+                hierarchy.name = "Home hit targets \(name)"
+                hierarchy.lifetime = .keepAlways
+                add(hierarchy)
+            }
+            XCTAssertTrue(button.isHittable, name)
+            XCTAssertTrue(bounds.contains(frame), "\(name) \(frame)")
+            XCTAssertLessThanOrEqual(frame.maxY, tabBar.minY - 2, "\(name) \(frame) vs tab bar \(tabBar)")
+            XCTAssertGreaterThanOrEqual(frame.height, 44, name)
+            XCTAssertGreaterThanOrEqual(frame.width, 44, name)
+            for (otherName, other) in frames {
+                XCTAssertFalse(frame.insetBy(dx: 0.5, dy: 0.5).intersects(other),
+                               "\(name) \(frame) overlaps \(otherName) \(other)")
+            }
+            frames[name] = frame
+        }
+
+        let quickAccess = app.staticTexts["Quick Access"].frame
+        let tools = frames["Tools"]!
+        let updates = frames["updates-open-center"]!
+        XCTAssertTrue(bounds.contains(quickAccess))
+        XCTAssertLessThanOrEqual(quickAccess.maxX, tools.minX)
+        XCTAssertEqual(quickAccess.midY, tools.midY, accuracy: 2)
+        XCTAssertLessThanOrEqual(frames["Open Flipper screen"]!.maxY, tools.minY + 0.5)
+        let grid = sources.map { frames[$0]! }
+        if landscape { XCTAssertLessThanOrEqual(tools.maxX, grid[0].minX + 0.5) }
+        for name in shortcuts {
+            let frame = frames[name]!
+            XCTAssertGreaterThanOrEqual(frame.minY, tools.maxY - 0.5, name)
+            if landscape {
+                XCTAssertLessThanOrEqual(frame.maxX, grid[0].minX + 0.5, name)
+            } else {
+                XCTAssertLessThanOrEqual(frame.maxY, updates.minY + 0.5, name)
+            }
+        }
+        for row in [0, 2] {
+            XCTAssertLessThanOrEqual(grid[row].maxX, grid[row + 1].minX + 0.5)
+            XCTAssertEqual(grid[row].midY, grid[row + 1].midY, accuracy: 1)
+        }
+        for column in 0...1 {
+            XCTAssertLessThanOrEqual(updates.maxY, grid[column].minY + 0.5)
+            XCTAssertLessThanOrEqual(grid[column].maxY, grid[column + 2].minY + 0.5)
+            XCTAssertEqual(grid[column].midX, grid[column + 2].midX, accuracy: 1)
+        }
     }
 
     func testHomeSourceListRendersInDarkMode() {
@@ -113,9 +151,8 @@ final class LiveDeckHomeUITests: XCTestCase {
         app.launchArguments = ["-onboardingDone", "YES", "-appearanceMode", "light"]
         app.launch()
 
-        XCTAssertTrue(app.staticTexts["FLIPPER CONSOLE"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["SOURCES"].exists)
-        XCTAssertTrue(app.buttons["updates-open-center"].exists)
+        XCTAssertTrue(app.staticTexts["home-device-name"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["updates-open-center"].label, "Updates")
         XCTAssertTrue(app.buttons["updates-source-firmware"].exists)
         XCTAssertTrue(app.buttons["updates-source-packages"].exists)
         XCTAssertTrue(app.buttons["updates-source-community"].exists)
@@ -126,7 +163,7 @@ final class LiveDeckHomeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Open Backup"].exists)
         XCTAssertFalse(app.buttons["Open Remotes"].exists)
         XCTAssertTrue(app.buttons["Open Field Services"].exists)
-        XCTAssertTrue(app.staticTexts["QUICK ACCESS"].exists)
+        XCTAssertTrue(app.staticTexts["Quick Access"].exists)
         XCTAssertFalse(app.staticTexts["6/6"].exists)
         XCTAssertTrue(app.buttons["Tools"].exists)
 
@@ -161,6 +198,7 @@ final class LiveDeckHomeUITests: XCTestCase {
         let firmware = app.buttons["updates-source-firmware"]
         XCTAssertTrue(firmware.waitForExistence(timeout: 5))
         XCTAssertTrue(firmware.label.contains("On demand"))
+        XCTAssertFalse(app.staticTexts["On demand"].exists)
 
         let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         screenshot.name = "Home Firmware source on demand"
@@ -248,32 +286,80 @@ final class LiveDeckHomeUITests: XCTestCase {
     }
 
     func testConnectedConsoleUsesCompactStatusRail() {
+        for appearance in ["light", "dark"] {
+            assertConnectedDashboard(appearance: appearance)
+        }
+    }
+
+    func testConnectedLongNameLeavesRoomForDeviceMenuInLandscape() {
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        let app = XCUIApplication()
+        app.launchArguments = ["-onboardingDone", "YES", "-appearanceMode", "light",
+                               "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+                               "-live-deck-connected-qa", "-pocket-long-name-qa"]
+        app.launch()
+        let name = app.staticTexts["home-device-name"]
+        guard name.waitForExistence(timeout: 5) else { return XCTFail("Missing name") }
+        let status = app.staticTexts["connection-status-title"]
+        let options = app.buttons["Connection options"]
+        XCTAssertEqual(name.label, "TUMOFLIP WORKSHOP")
+        XCTAssertTrue(options.isHittable)
+        XCTAssertLessThanOrEqual(name.frame.maxX, status.frame.minX)
+        XCTAssertLessThanOrEqual(status.frame.maxX, options.frame.minX)
+        XCTAssertLessThanOrEqual(options.frame.maxX, app.buttons["updates-open-center"].frame.minX)
+        capturePage("Pocket long device name with menu")
+        assertDashboardGeometry(app, landscape: true)
+    }
+
+    private func assertConnectedDashboard(appearance: String) {
         let app = XCUIApplication()
         app.launchArguments = [
             "-onboardingDone", "YES",
-            "-appearanceMode", "light",
+            "-appearanceMode", appearance,
             "-live-deck-connected-qa",
         ]
         app.launch()
-
-        XCTAssertTrue(app.staticTexts["FLIPPER CONSOLE"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Flipper TUMOFLIP"].exists)
-        XCTAssertTrue(app.staticTexts["Ready"].exists)
-        XCTAssertTrue(app.staticTexts["BLE"].exists)
-        XCTAssertTrue(app.staticTexts["Bridge v2"].exists)
+        defer { app.terminate() }
+        let title = app.staticTexts["home-device-name"]
+        guard title.waitForExistence(timeout: 5) else { return XCTFail("Missing device name") }
+        capturePage("Home 1 - connected QA - \(appearance)")
+        XCTAssertEqual(title.label, "TUMOFLIP")
+        let status = app.staticTexts["connection-status-title"]
+        XCTAssertEqual(status.label, "Ready")
+        let options = app.buttons["Connection options"]
+        XCTAssertTrue(options.isHittable)
+        XCTAssertGreaterThanOrEqual(options.frame.width, 44)
+        XCTAssertLessThanOrEqual(status.frame.maxX, options.frame.minX)
+        let refresh = app.buttons["Refresh connection"]
+        XCTAssertTrue(refresh.isHittable)
+        XCTAssertGreaterThanOrEqual(refresh.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(refresh.frame.height, 44)
+        XCTAssertLessThanOrEqual(refresh.frame.maxX, title.frame.minX)
+        XCTAssertLessThanOrEqual(title.frame.maxX, status.frame.minX)
+        XCTAssertEqual(title.frame.midY, status.frame.midY, accuracy: 2)
+        let preview = app.buttons["Open Flipper screen"].frame
+        XCTAssertLessThanOrEqual(refresh.frame.maxY, preview.minY + 0.5)
+        let channel = app.staticTexts["BLE"].frame
+        let bridge = app.staticTexts["Bridge v2"].frame
+        let battery = app.descendants(matching: .any).matching(
+            NSPredicate(format: "label == %@", "Battery 79 percent")
+        ).firstMatch.frame
+        XCTAssertLessThanOrEqual(channel.maxX, bridge.minX)
+        XCTAssertLessThanOrEqual(bridge.maxX, battery.minX)
+        let tools = app.buttons["Tools"].frame
+        for item in [channel, bridge, battery] {
+            XCTAssertGreaterThanOrEqual(item.minY, preview.maxY - 0.5)
+            XCTAssertLessThanOrEqual(item.maxY, tools.minY + 0.5)
+            XCTAssertEqual(item.midY, bridge.midY, accuracy: 2)
+        }
+        XCTAssertEqual(app.buttons["updates-open-center"].label, "Updates")
         XCTAssertFalse(app.buttons["Ready"].exists)
         XCTAssertFalse(app.staticTexts["Connected & ready"].exists)
         XCTAssertFalse(app.staticTexts["Bridge v1"].exists)
         XCTAssertFalse(app.staticTexts["LIVE"].exists)
 
-        let tools = app.buttons["Tools"]
-        XCTAssertTrue(tools.exists)
-        XCTAssertGreaterThan(tools.frame.minY, 0)
-
-        let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        screenshot.name = "Live Deck home - connected compact console"
-        screenshot.lifetime = .keepAlways
-        add(screenshot)
+        assertDashboardGeometry(app)
     }
 
     func testHomeKeepsNavigationChromeStableAfterSmallScroll() {
@@ -302,29 +388,25 @@ final class LiveDeckHomeUITests: XCTestCase {
         ]
         app.launch()
 
-        XCTAssertTrue(app.navigationBars["Home"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["FLIPPER CONSOLE"].exists)
+        let title = app.staticTexts["home-device-name"]
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        XCTAssertEqual(title.label, "TUMOFLIP")
+        let initialTitle = title.frame
         let source = app.buttons["updates-source-community"]
+        XCTAssertTrue(source.isHittable)
         let initialFrame = source.frame
+        capturePage("\(screenshotPrefix) - initial")
 
-        let initialScreenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        initialScreenshot.name = "\(screenshotPrefix) - initial"
-        initialScreenshot.lifetime = .keepAlways
-        add(initialScreenshot)
-
-        let screen = app.windows.firstMatch
-        let start = screen.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.58))
-        let end = screen.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.50))
+        // Start inside a real source tile, even if Dynamic Type changes its position.
+        let start = source.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let end = start.withOffset(CGVector(dx: 0, dy: -48))
         start.press(forDuration: 0.1, thenDragTo: end)
-
-        XCTAssertTrue(app.navigationBars["Home"].exists)
-        XCTAssertTrue(app.staticTexts["FLIPPER CONSOLE"].exists)
+        XCTAssertTrue(title.exists)
+        XCTAssertEqual(title.frame, initialTitle)
+        XCTAssertTrue(source.isHittable)
         XCTAssertEqual(source.frame, initialFrame, "A drag must not move the source or open it")
-
-        let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        screenshot.name = "\(screenshotPrefix) - after short drag"
-        screenshot.lifetime = .keepAlways
-        add(screenshot)
+        XCTAssertFalse(app.navigationBars["Community apps"].exists)
+        capturePage("\(screenshotPrefix) - after short drag")
     }
 
     func testHomeLayoutSettingsMatchCurrentDashboard() {

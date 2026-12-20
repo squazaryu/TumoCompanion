@@ -43,6 +43,7 @@
 		207B313665F9BAD9FDA494C6 /* panel-3-2-3.png in Resources */ = {isa = PBXBuildFile; fileRef = 4E74E1BE970D0F3414432B6D /* panel-3-2-3.png */; };
 		20E37F40F64BD3080356A54F /* MacBridgeDiscovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = C45488972BD725C3ECE8BDA8 /* MacBridgeDiscovery.swift */; };
 		234DABBFC58FFBAAB9FB052E /* FieldReportDeviceReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = A194020E217BBB12FBF38155 /* FieldReportDeviceReader.swift */; };
+		245B808F9B52531C0613ADD2 /* PocketUpdateGrid.swift in Sources */ = {isa = PBXBuildFile; fileRef = 549001CD0C20630F3AD95C27 /* PocketUpdateGrid.swift */; };
 		255DDC35E88194CCE38D71CB /* DeviceServicesUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24AE55444A9A10FFD0C9F3C5 /* DeviceServicesUITests.swift */; };
 		26FF73B8130C693F08F1E0ED /* UpdatesCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECF30EB507BBE4F21FC1E85D /* UpdatesCoordinator.swift */; };
 		27599EE38999934EC1A45783 /* SberCloud.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76878DEC8BC405158A23294C /* SberCloud.swift */; };
@@ -152,6 +153,7 @@
 		6E15A0D9AF95FDD3FA41A564 /* CaptureInventory.swift in Sources */ = {isa = PBXBuildFile; fileRef = D239A4B484A3BEF324CBDE89 /* CaptureInventory.swift */; };
 		6EE27A21DF228E8F03A47A84 /* RelayExecutor.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C2CDE14DBC7990927949B0 /* RelayExecutor.swift */; };
 		6F5FF87C04AE3FB00C1FA45F /* TumoflipRecoveryFinalization.swift in Sources */ = {isa = PBXBuildFile; fileRef = F857A1E6FC5B91BAE3782929 /* TumoflipRecoveryFinalization.swift */; };
+		7000D0D1DF5AB5443BD4460C /* PocketQuickAccess.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33DB7BD0B42928ECC78DE113 /* PocketQuickAccess.swift */; };
 		70AB8E0F518145F5CF6B9385 /* CatalogRefreshQAView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC9EB8C5627573291729AE7B /* CatalogRefreshQAView.swift */; };
 		70D8F0F0A503DC6E3F82572A /* application.pb.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37B6865ED8766C019F36D4E5 /* application.pb.swift */; };
 		71002F8061F2ADC7436D1CD5 /* DolphinPacks in Resources */ = {isa = PBXBuildFile; fileRef = 99A7C616CDB7459049791342 /* DolphinPacks */; };
@@ -171,6 +173,7 @@
 		80B7E6DD94BE47201E95CC20 /* UpdateAssistantTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB95CC2D30449BD2911405CD /* UpdateAssistantTests.swift */; };
 		81045F2ACE03A6F7F90E76E6 /* flipper.pb.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5DB011D9C22032D6D39A1ECF /* flipper.pb.swift */; };
 		816926EE2BFA24265146ECE6 /* TumoflipUpdaterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BD911DD24B8F7F707E87CE0 /* TumoflipUpdaterView.swift */; };
+		8227E73FAF61B5679089F76E /* PocketIconUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7E149A087CFB05E2286E56D /* PocketIconUITests.swift */; };
 		82EC3BC8107230E5C12ED1A4 /* system.pb.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2485BA585EAEAF510AE43475 /* system.pb.swift */; };
 		834ED5943CEEF7C139CC035B /* RPCReadBudget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DAC7802254E690B3766FC5C /* RPCReadBudget.swift */; };
 		8368D7C7F909F8FCC3A2BEB6 /* property.pb.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E7FA44A3E6DC5FED65AC3A5 /* property.pb.swift */; };
@@ -314,6 +317,7 @@
 		FBBDC8740EACA9DC441EF78C /* panel-1-1-3.png in Resources */ = {isa = PBXBuildFile; fileRef = 9C750A2C13129B9FC3753E67 /* panel-1-1-3.png */; };
 		FBEAC1F9C547A2C706E9AFF6 /* panel-1-2-4.png in Resources */ = {isa = PBXBuildFile; fileRef = 33A4E797E5594001B7B007C2 /* panel-1-2-4.png */; };
 		FD2037726A6354E2F8C9A7C1 /* BuddyRelay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9AE5EB186755A19F769225F6 /* BuddyRelay.swift */; };
+		FD46022874654D62B5F547D0 /* PocketIconOptionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C6013F6BEE533394BBDBE2B /* PocketIconOptionTests.swift */; };
 		FEEB3B2E1D47EB63B9814E8C /* TumoflipCatalogIndexTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C172A449A754FE7D96BEC592 /* TumoflipCatalogIndexTests.swift */; };
 		FF7338AC7B807DA5FD9CB559 /* GitHubAuthStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A54ADE2A988A392B1687C80 /* GitHubAuthStoreTests.swift */; };
 /* End PBXBuildFile section */
@@ -429,6 +433,7 @@
 		3342FDAF60635FDA2E1AC94C /* russian_trusted_root_ca.pem */ = {isa = PBXFileReference; path = russian_trusted_root_ca.pem; sourceTree = "<group>"; };
 		3352B17F82ACA14AD4B854B7 /* DolphinProfileTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DolphinProfileTests.swift; sourceTree = "<group>"; };
 		33A4E797E5594001B7B007C2 /* panel-1-2-4.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "panel-1-2-4.png"; sourceTree = "<group>"; };
+		33DB7BD0B42928ECC78DE113 /* PocketQuickAccess.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PocketQuickAccess.swift; sourceTree = "<group>"; };
 		34029C1EA9C2806465E2A9C2 /* panel-0-1-4.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "panel-0-1-4.png"; sourceTree = "<group>"; };
 		3443A5546515DB6C6D192059 /* WiFiMapperGeoJSONTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WiFiMapperGeoJSONTests.swift; sourceTree = "<group>"; };
 		34BC23F6FD22122831005AA0 /* PluginSelectionPolicyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PluginSelectionPolicyTests.swift; sourceTree = "<group>"; };
@@ -443,6 +448,7 @@
 		3B35CB407A050A2BA05BFED2 /* FlipperBackup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlipperBackup.swift; sourceTree = "<group>"; };
 		3B425A6BF85037300E8AFB83 /* gui.pb.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = gui.pb.swift; sourceTree = "<group>"; };
 		3B44F0BF5B6175D018D4973C /* CommunityPackCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommunityPackCatalog.swift; sourceTree = "<group>"; };
+		3C6013F6BEE533394BBDBE2B /* PocketIconOptionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PocketIconOptionTests.swift; sourceTree = "<group>"; };
 		3CE155B1BC462451BA6129D5 /* panel-0-3-3.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "panel-0-3-3.png"; sourceTree = "<group>"; };
 		3D35965EF8F66DCC57BE7E33 /* GitHubCredentials.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitHubCredentials.swift; sourceTree = "<group>"; };
 		3ECE4D716C1F73A551397D21 /* InstallActivityAttributesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InstallActivityAttributesTests.swift; sourceTree = "<group>"; };
@@ -473,6 +479,7 @@
 		52C09E4178E8E60878EA79F0 /* panel-2-3-3.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "panel-2-3-3.png"; sourceTree = "<group>"; };
 		53424F69F723F231675FF0B6 /* panel-2-1-3.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "panel-2-1-3.png"; sourceTree = "<group>"; };
 		53F3418B311D4085D2C041DF /* FlipperFile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlipperFile.swift; sourceTree = "<group>"; };
+		549001CD0C20630F3AD95C27 /* PocketUpdateGrid.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PocketUpdateGrid.swift; sourceTree = "<group>"; };
 		54BC731EF974B7077777585D /* CatalogClientTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatalogClientTests.swift; sourceTree = "<group>"; };
 		54C848C04983CF3B58C03C22 /* TumoVMNFCSmoke.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TumoVMNFCSmoke.swift; sourceTree = "<group>"; };
 		562F2A77367A6A39A2DCB54A /* InstallProgressDisplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InstallProgressDisplay.swift; sourceTree = "<group>"; };
@@ -674,6 +681,7 @@
 		F63F806FD448DEEBDC97DC1B /* AIRadar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIRadar.swift; sourceTree = "<group>"; };
 		F64FBF61D7D7605A7E126464 /* WiFiMapperEstimator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WiFiMapperEstimator.swift; sourceTree = "<group>"; };
 		F7DFAFD2A63623B73457A3B2 /* InstallActivityController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InstallActivityController.swift; sourceTree = "<group>"; };
+		F7E149A087CFB05E2286E56D /* PocketIconUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PocketIconUITests.swift; sourceTree = "<group>"; };
 		F857A1E6FC5B91BAE3782929 /* TumoflipRecoveryFinalization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TumoflipRecoveryFinalization.swift; sourceTree = "<group>"; };
 		F9183EF8E1FF8617A2B48EA8 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		F96E4C9FEABE435F6E0C1A2C /* FlipperPanelModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlipperPanelModel.swift; sourceTree = "<group>"; };
@@ -773,6 +781,7 @@
 				8C3408E7BAE1566A8D1698F9 /* FlipperPanelUITests.swift */,
 				969A85486C4628AAC139CC96 /* GalleryAccessibilityUITests.swift */,
 				02FBA7705F3270054F81BF98 /* LiveDeckHomeUITests.swift */,
+				F7E149A087CFB05E2286E56D /* PocketIconUITests.swift */,
 				B573EB21E7DFF39886895AA6 /* UpdateDensityUITests.swift */,
 			);
 			path = UITests;
@@ -1045,6 +1054,7 @@
 				B3D4263C468870ABFDEB8589 /* PluginProtectionPolicyTests.swift */,
 				34BC23F6FD22122831005AA0 /* PluginSelectionPolicyTests.swift */,
 				D74C1AC4E19C6F9FC21C9D8D /* PluginUpdateMonitorTests.swift */,
+				3C6013F6BEE533394BBDBE2B /* PocketIconOptionTests.swift */,
 				50C60E19A1D2DFA673E41C3F /* ProtectedPluginAuditTests.swift */,
 				0711A5F791B6D248100D3EBD /* ProtocolTests.swift */,
 				A08592BB8E965687C62A166D /* ReadStatePresentationTests.swift */,
@@ -1310,6 +1320,8 @@
 				B503520198AB916BA4F47F10 /* DeviceInfoView.swift */,
 				DCE61D0B4EB2C9925E58FA87 /* DevicesView.swift */,
 				83F35A633E1B5B22888D35A0 /* LiveDeckHomeView.swift */,
+				33DB7BD0B42928ECC78DE113 /* PocketQuickAccess.swift */,
+				549001CD0C20630F3AD95C27 /* PocketUpdateGrid.swift */,
 			);
 			path = Devices;
 			sourceTree = "<group>";
@@ -1667,6 +1679,7 @@
 				028086AFF37EFC8952E84483 /* PluginProtectionPolicyTests.swift in Sources */,
 				497514C65E0284BC9C754AC1 /* PluginSelectionPolicyTests.swift in Sources */,
 				382D481F4B3744731A3527CE /* PluginUpdateMonitorTests.swift in Sources */,
+				FD46022874654D62B5F547D0 /* PocketIconOptionTests.swift in Sources */,
 				0A68BD88E9E469306F4861E7 /* ProtectedPluginAuditTests.swift in Sources */,
 				EAC0D7A0739C0B6EF7565475 /* ProtocolTests.swift in Sources */,
 				3EA73A81D902F8FFC7C48069 /* RPCConnectionProbeTests.swift in Sources */,
@@ -1714,6 +1727,7 @@
 				5F09F216A0D20B21E781A5A3 /* FlipperPanelUITests.swift in Sources */,
 				60723CD44D0473EF66BFF641 /* GalleryAccessibilityUITests.swift in Sources */,
 				D4F22DB15550D7B88E3D4FE3 /* LiveDeckHomeUITests.swift in Sources */,
+				8227E73FAF61B5679089F76E /* PocketIconUITests.swift in Sources */,
 				B67E9F3DC583B12504C71EFF /* UpdateDensityUITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -1825,6 +1839,8 @@
 				878B98A78707C356A520BCA7 /* PluginUpdateMonitor.swift in Sources */,
 				E37D4C1411C566C54C6EED88 /* PluginUpdater.swift in Sources */,
 				6639DBE5A0696A7A75531255 /* PluginUpdatesDetailView.swift in Sources */,
+				7000D0D1DF5AB5443BD4460C /* PocketQuickAccess.swift in Sources */,
+				245B808F9B52531C0613ADD2 /* PocketUpdateGrid.swift in Sources */,
 				4478E7C41C97FB90F553A441 /* PortableObject.swift in Sources */,
 				FAAAABFC3BBF926582B585F1 /* PortableObjectView.swift in Sources */,
 				C29D3F9556C6FD8267672E5B /* ProductPreviewFixtures.swift in Sources */,
@@ -1961,7 +1977,7 @@
 				CODE_SIGNING_REQUIRED = NO;
 				CODE_SIGN_STYLE = Manual;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 298;
+				CURRENT_PROJECT_VERSION = 299;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -1982,7 +1998,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				GITHUB_OAUTH_CLIENT_ID = Ov23liKmKXYcliMvoCgL;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 1.13.6;
+				MARKETING_VERSION = 1.13.7;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -2113,7 +2129,7 @@
 		B8C24D613B13270F2663BDF2 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIcon-Mono AppIcon-Green AppIcon-Purple AppIcon-Dolphin";
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIcon-Tide AppIcon-Mono AppIcon-Green AppIcon-Purple AppIcon-Dolphin";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
 				CODE_SIGN_ENTITLEMENTS = Resources/UnleashedCompanion.entitlements;
@@ -2133,7 +2149,7 @@
 		DD5A6AC0877452029FB301D6 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIcon-Mono AppIcon-Green AppIcon-Purple AppIcon-Dolphin";
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIcon-Tide AppIcon-Mono AppIcon-Green AppIcon-Purple AppIcon-Dolphin";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
 				CODE_SIGN_ENTITLEMENTS = Resources/UnleashedCompanion.entitlements;
@@ -2187,7 +2203,7 @@
 				CODE_SIGNING_REQUIRED = NO;
 				CODE_SIGN_STYLE = Manual;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 298;
+				CURRENT_PROJECT_VERSION = 299;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = "";
 				ENABLE_NS_ASSERTIONS = NO;
@@ -2202,7 +2218,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				GITHUB_OAUTH_CLIENT_ID = Ov23liKmKXYcliMvoCgL;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 1.13.6;
+				MARKETING_VERSION = 1.13.7;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";

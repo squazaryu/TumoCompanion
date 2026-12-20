@@ -76,10 +76,11 @@ final class ConnectionStatusUITests: XCTestCase {
         XCTAssertTrue(backup.exists)
         let controls = app.otherElements["console-right-controls"]
         XCTAssertTrue(controls.exists)
-        // Compare both projected screen-space bounds directly. Rounding an
-        // automation value119.00001 upward invents a whole extra point.
+        // Compare projected bounds directly; rounding can invent an extra point.
         XCTAssertEqual(preview.frame.height, max(108, controls.frame.height), accuracy: 1,
                        "The window must use the measured right column, not flexible intrinsic content")
+        XCTAssertEqual(preview.frame.minY, info.frame.minY, accuracy: 1,
+                       "The device name now belongs above both columns")
         XCTAssertEqual(preview.frame.maxY, backup.frame.maxY, accuracy: 1,
                        "Preview bottom must align with the right column, not stop early")
         XCTAssertGreaterThan(info.frame.minX, preview.frame.maxX,
@@ -87,10 +88,7 @@ final class ConnectionStatusUITests: XCTestCase {
         let fraction = preview.frame.width / app.windows.firstMatch.frame.width
         XCTAssertGreaterThan(fraction, 0.35)
         XCTAssertLessThan(fraction, 0.60)
-        let tools = app.buttons["Tools"]
-        let bar = app.tabBars.firstMatch.frame
-        XCTAssertLessThanOrEqual(tools.frame.maxY, bar.minY - 2, "Tools \(tools.frame) vs tab bar \(bar)")
-        XCTAssertFalse(app.scrollViews.firstMatch.exists)
+        assertHomeBounds(app)
         let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         screenshot.name = "Console preview height - \(renderer ?? "mock") - \(appearance) - \(textSize)"
         screenshot.lifetime = .keepAlways
@@ -157,10 +155,29 @@ final class ConnectionStatusUITests: XCTestCase {
         let check = app.buttons["connection-check"]
         XCTAssertFalse(check.exists)
         XCTAssertTrue(app.staticTexts["Last frame"].exists == lastFrame)
-        XCTAssertLessThanOrEqual(app.buttons["Tools"].frame.maxY, app.tabBars.firstMatch.frame.minY - 2)
+        assertHomeBounds(app)
         let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         screenshot.name = "Connection \(state) - \(appearance)\(largeType ? " - large type" : "")"
         screenshot.lifetime = .keepAlways
         add(screenshot)
+    }
+
+    private func assertHomeBounds(_ app: XCUIApplication) {
+        let name = app.staticTexts["home-device-name"]
+        let status = app.staticTexts["connection-status-title"]
+        XCTAssertEqual(name.label, "TUMOFLIP")
+        let bounds = app.frame
+        XCTAssertTrue(bounds.contains(name.frame))
+        XCTAssertTrue(bounds.contains(status.frame))
+        XCTAssertLessThanOrEqual(name.frame.maxX, status.frame.minX, "Status overlaps the device name")
+        XCTAssertEqual(name.frame.midY, status.frame.midY, accuracy: 2)
+        let top = min(app.buttons["Open Flipper screen"].frame.minY, app.buttons["Info"].frame.minY)
+        XCTAssertLessThanOrEqual(max(name.frame.maxY, status.frame.maxY), top)
+        XCTAssertFalse(app.scrollViews.firstMatch.exists)
+        let bar = app.tabBars.firstMatch.frame
+        for id in ["Tools", "updates-source-community", "updates-source-esp32"] {
+            let frame = app.buttons[id].frame
+            XCTAssertLessThanOrEqual(frame.maxY, bar.minY - 2, "\(id) \(frame) vs tab bar \(bar)")
+        }
     }
 }
