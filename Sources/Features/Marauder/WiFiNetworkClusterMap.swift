@@ -396,7 +396,8 @@ struct WiFiNetworkClusterMap: UIViewRepresentable {
             view.image = WiFiNetworkMarkerImage.image(
                 tone: item.tone,
                 symbol: symbol,
-                selected: isSelected)
+                selected: isSelected,
+                scale: view.traitCollection.displayScale)
             view.centerOffset = .zero
             view.canShowCallout = false
             view.collisionMode = .circle
@@ -539,14 +540,15 @@ private enum WiFiNetworkMarkerImage {
     static func image(
         tone: WiFiNetworkMapTone,
         symbol: String,
-        selected: Bool
+        selected: Bool,
+        scale: CGFloat
     ) -> UIImage {
-        let key = "\(tone)-\(symbol)-\(selected)" as NSString
+        let format = UIGraphicsImageRendererFormat()
+        if scale > 0 { format.scale = scale }
+        let key = "\(tone)-\(symbol)-\(selected)-\(format.scale)" as NSString
         if let cached = cache.object(forKey: key) { return cached }
 
         let diameter: CGFloat = selected ? 38 : 30
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = UIScreen.main.scale
         let image = UIGraphicsImageRenderer(
             size: CGSize(width: diameter, height: diameter),
             format: format

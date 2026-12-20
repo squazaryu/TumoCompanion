@@ -58,14 +58,11 @@ final class TumoVMNFCSmokeController: NSObject, ObservableObject {
         restoreAttempted = false
         state = .scanning
 
-        guard let session = NFCTagReaderSession(
-            pollingOption: [.iso14443],
+        let session = NFCTagReaderSession(
+            configuration: .init(pollingOption: [.iso14443]),
             delegate: self,
             queue: .main
-        ) else {
-            state = .failed("Could not create an NFC reader session")
-            return
-        }
+        )
         session.alertMessage = "Hold iPhone near the Flipper running TumoVM PoC."
         self.session = session
         session.begin()
