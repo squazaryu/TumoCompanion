@@ -19,6 +19,9 @@ assert {'UnleashedUITests/CommunityCleanupUITests', 'UnleashedUITests/FieldRepor
         'UnleashedUITests/PocketIconUITests'} <= ui[0]
 assert 'name: Test complete unit target\n' in text
 assert 'name: Test critical package channel and field UI\n' in text
+tap_suites = {f'UnleashedUITests/{area}TapAreaUITests'
+              for area in ('Settings', 'Catalog', 'Folder', 'Form', 'Service', 'Additional')}
+assert tap_suites <= ui[0], ('Missing hit-area regression tests', tap_suites - ui[0])
 print('Complete unit target and critical UI use independent Xcode invocations')
 
 assert 'runs-on: xcode-27' in text

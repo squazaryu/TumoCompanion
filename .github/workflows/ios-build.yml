@@ -103,6 +103,12 @@ jobs:
             -only-testing:UnleashedUITests/ConnectionStatusUITests \
             -only-testing:UnleashedUITests/LiveDeckHomeUITests \
             -only-testing:UnleashedUITests/PocketIconUITests \
+            -only-testing:UnleashedUITests/SettingsTapAreaUITests \
+            -only-testing:UnleashedUITests/CatalogTapAreaUITests \
+            -only-testing:UnleashedUITests/FolderTapAreaUITests \
+            -only-testing:UnleashedUITests/FormTapAreaUITests \
+            -only-testing:UnleashedUITests/ServiceTapAreaUITests \
+            -only-testing:UnleashedUITests/AdditionalTapAreaUITests \
             -only-testing:UnleashedUITests/CatalogRefreshUITests \
             -only-testing:UnleashedUITests/FirmwareReleaseLabelUITests \
             -resultBundlePath build/ManagedPackages.xcresult \
