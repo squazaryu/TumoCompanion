@@ -119,19 +119,33 @@ final class PocketIconUITests: XCTestCase {
         let icon = button(id)
         reveal(icon)
         icon.tap()
-        // UIKit may display a single acknowledgment, depending on the runtime.
-        for owner in [app, XCUIApplication(bundleIdentifier: "com.apple.springboard")] {
-            let alert = owner.alerts.firstMatch
-            if alert.waitForExistence(timeout: 1), alert.buttons.count == 1,
-               alert.buttons["OK"].exists {
-                alert.buttons["OK"].tap()
-                break
+        // The system prompt can arrive after UIKit starts the change. Check both
+        // owners until the prompt appears, or UIKit finishes without a prompt.
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let message = NSPredicate(
+            format: "label CONTAINS[c] %@ AND label CONTAINS[c] %@", "changed the icon", "TumoCompanion"
+        )
+        let prompts = [springboard, app].map { $0.alerts.containing(message).firstMatch }
+        let error = app.staticTexts["app-icon-error"]
+        let response = NSPredicate { _, _ in
+            prompts.contains { $0.exists } || (icon.isSelected && icon.isEnabled) || error.exists
+        }
+        let ready = XCTNSPredicateExpectation(predicate: response, object: nil)
+        guard XCTWaiter.wait(for: [ready], timeout: 15) == .completed else {
+            attach("No response for \(id)")
+            return XCTFail("Timed out waiting for the TumoCompanion icon change: \(id)")
+        }
+        if let alert = prompts.first(where: { $0.exists }) {
+            let ok = alert.buttons["OK"]
+            guard alert.buttons.count == 1, ok.waitForExistence(timeout: 3) else {
+                return XCTFail("Unexpected TumoCompanion icon confirmation")
             }
+            ok.tap()
+            XCTAssertTrue(alert.waitForNonExistence(timeout: 5))
         }
         let selected = NSPredicate(format: "selected == true AND enabled == true")
         let confirmation = XCTNSPredicateExpectation(predicate: selected, object: icon)
-        let result = XCTWaiter.wait(for: [confirmation], timeout: 5)
-        let error = app.staticTexts["app-icon-error"]
+        let result = XCTWaiter.wait(for: [confirmation], timeout: 10)
         XCTAssertFalse(error.exists, error.exists ? error.label : "")
         XCTAssertEqual(result, .completed, "iOS did not confirm \(id)")
     }
