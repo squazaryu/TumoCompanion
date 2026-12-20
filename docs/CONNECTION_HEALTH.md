@@ -50,9 +50,9 @@ Apple documents the limits of
 
 ## Platform review and remaining limits
 
-Local validation uses installed Xcode 27.1 / iOS SDK 27.1 and iOS Simulator 27.0;
-minimum deployment remains iOS 17. No unsupported assumption about an iOS 27
-always-running background process is introduced. Existing ObservableObject/
+Starting in 1.13.7, the app, Live Activity extension and shared framework require
+iOS 27.0. The deployment target does not grant continuous background execution.
+Existing ObservableObject/
 environment ownership is preserved; this is not a full Swift 6 migration.
 Unrelated pre-existing Swift 6 isolation/deprecation warnings remain follow-ups.
 The [iOS 27 release notes](https://developer.apple.com/documentation/ios-ipados-release-notes/ios-ipados-27-release-notes)

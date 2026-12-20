@@ -77,6 +77,7 @@ final class FieldWorkflowsUITests: XCTestCase {
   func testObjectEditorLargeTextAndUnavailableEvidence() {
     let app = launch("dark", extra: ["-field-workflows-large-qa"])
     app.buttons["field-kit-objects"].tap()
+    XCTAssertTrue(app.navigationBars["Object cards"].waitForExistence(timeout: 5))
     reveal(app.textFields["field-object-name"], in: app)
     XCTAssertTrue(app.textFields["field-object-name"].waitForExistence(timeout: 5))
     shot("Object card large text")
@@ -171,18 +172,36 @@ final class FieldWorkflowsUITests: XCTestCase {
     XCTAssertTrue(app.buttons["field-kit-evidence"].waitForExistence(timeout: 5))
     return app
   }
-  private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
+  private func formViewport(in app: XCUIApplication) -> CGRect? {
+    // During a push the outgoing form may be offscreen before the new one has
+    // laid out. The target row can legitimately be absent until we scroll.
+    func visibleFrame() -> CGRect? {
+      for form in [app.collectionViews.firstMatch, app.tables.firstMatch, app.scrollViews.firstMatch]
+      where form.exists {
+        let frame = form.frame.intersection(app.frame)
+        if !frame.isEmpty { return frame }
+      }
+      return nil
+    }
+    if let frame = visibleFrame() { return frame }
+    let ready = XCTNSPredicateExpectation(
+      predicate: NSPredicate { _, _ in visibleFrame() != nil }, object: app)
+    guard XCTWaiter.wait(for: [ready], timeout: 5) == .completed else { return nil }
+    return visibleFrame()
+  }
+
+  private func reveal(
+    _ element: XCUIElement, in app: XCUIApplication,
+    file: StaticString = #filePath, line: UInt = #line
+  ) {
     for _ in 0..<14 {
       if element.exists && element.isHittable { return }
       // Form may occupy the whole AX window even while a keyboard covers it.
       // Start the gesture in visible form content, never on keyboard keys.
-      let scroll = [app.collectionViews.firstMatch, app.tables.firstMatch, app.scrollViews.firstMatch]
-        .first { $0.exists && !$0.frame.intersection(app.frame).isEmpty }
-      guard let scroll else {
-        XCTFail("No scrollable form for \(element.identifier)")
+      guard let viewport = formViewport(in: app) else {
+        XCTFail("No visible scrollable form within 5 seconds", file: file, line: line)
         return
       }
-      let viewport = scroll.frame.intersection(app.frame)
       let navigationBottom = app.navigationBars.allElementsBoundByIndex
         .filter { $0.exists && $0.isHittable }.map { $0.frame.maxY }.max() ?? viewport.minY
       let top = max(viewport.minY, navigationBottom) + 12
@@ -203,7 +222,8 @@ final class FieldWorkflowsUITests: XCTestCase {
         lower.press(forDuration: 0.05, thenDragTo: upper)
       }
     }
-    XCTAssertTrue(element.exists && element.isHittable, "Form control must be reachable: \(element.identifier)")
+    XCTAssertTrue(
+      element.exists && element.isHittable, "Form control must be reachable", file: file, line: line)
   }
   private func shot(_ name: String) {
     let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())

@@ -1,40 +1,60 @@
 import SwiftUI
 
 enum AppIconOption: String, CaseIterable, Identifiable {
-    case orange, dolphin, green, purple, mono
+    case primary, tide, classicLight, classicDark, clearLight, clearDark
 
     var id: String { rawValue }
+    var isFeatured: Bool { self == .primary || self == .tide }
 
     var label: String {
         switch self {
-        case .orange:  return "System"
-        case .dolphin: return "Light"
-        case .green:   return "Dark"
-        case .purple:  return "Clear · Light"
-        case .mono:    return "Clear · Dark"
+        case .primary: return "Dolphin"
+        case .tide: return "Tide"
+        case .classicLight: return "Classic Light"
+        case .classicDark: return "Classic Dark"
+        case .clearLight: return "Clear · Light"
+        case .clearDark: return "Clear · Dark"
         }
     }
 
-    /// nil = primary AppIcon. This is also the name used by UIImage for previews.
+    /// UIKit uses nil for the primary icon. Keep the legacy names for existing selections.
     var alternateName: String? {
         switch self {
-        case .orange:  return nil
-        case .dolphin: return "AppIcon-Dolphin"
-        case .green:   return "AppIcon-Green"
-        case .purple:  return "AppIcon-Purple"
-        case .mono:    return "AppIcon-Mono"
+        case .primary: return nil
+        case .tide: return "AppIcon-Tide"
+        case .classicLight: return "AppIcon-Dolphin"
+        case .classicDark: return "AppIcon-Green"
+        case .clearLight: return "AppIcon-Purple"
+        case .clearDark: return "AppIcon-Mono"
         }
     }
 
-    var assetName: String { alternateName ?? "AppIcon" }
+    var assetName: String {
+        switch self {
+        case .primary: return "PocketDolphinPreview"
+        case .tide: return "PocketTidePreview"
+        case .classicLight: return "PocketClassicLightPreview"
+        case .classicDark: return "PocketClassicDarkPreview"
+        case .clearLight: return "PocketClearLightPreview"
+        case .clearDark: return "PocketClearDarkPreview"
+        }
+    }
 
     var swatch: Color {
         switch self {
-        case .orange, .dolphin: return Theme.accent
-        case .green: return Color(white: 0.12)
-        case .purple: return Color(white: 0.88)
-        case .mono: return Color(white: 0.22)
+        case .primary, .tide, .classicLight: return Theme.accent
+        case .classicDark: return Color(white: 0.12)
+        case .clearLight: return Color(white: 0.88)
+        case .clearDark: return Color(white: 0.22)
         }
+    }
+
+    func changeError(actualName: String?, error: Error?) -> String? {
+        if let error { return "Couldn’t set \(label). \(error.localizedDescription)" }
+        guard actualName == alternateName else {
+            return "iOS didn’t confirm the change to \(label). Please try again."
+        }
+        return nil
     }
 }
 

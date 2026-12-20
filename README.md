@@ -6,8 +6,8 @@
 
 **A native iOS companion for Flipper Zero** — BLE/USB SD file access, screen mirror, Sub-GHz/NFC, a Sber smart-relay failsafe, Marauder log analysis, ESP32 firmware flashing, and live Claude Code status on your Flipper.
 
-![version](https://img.shields.io/badge/version-1.12.0-F36E12)
-![platform](https://img.shields.io/badge/iOS-17%2B-black?logo=apple)
+![version](https://img.shields.io/badge/version-1.13.7-F36E12)
+![platform](https://img.shields.io/badge/iOS-27%2B-black?logo=apple)
 ![SwiftUI](https://img.shields.io/badge/SwiftUI-5.9-orange?logo=swift)
 ![transport](https://img.shields.io/badge/transport-BLE%20%2B%20USB%20SD-blue?logo=bluetooth)
 ![install](https://img.shields.io/badge/install-Feather%2FAltStore-7B68EE)
@@ -32,6 +32,10 @@
 
 ## Install (Feather / AltStore)
 
+**1.13.7 requires iOS 27.0 or later.** For iOS 17–26, keep
+[1.13.6 (298)](https://github.com/squazaryu/TumoCompanion/releases/tag/v1.13.6).
+It remains in the same source's version history.
+
 Add the source, then install — Feather signs it with your own certificate and auto-updates on each release:
 
 ```
@@ -49,7 +53,7 @@ https://raw.githubusercontent.com/squazaryu/TumoCompanion/main/apps.json
   <img src="screenshots/settings.png" width="200" alt="Settings — themes & app icons">
 </p>
 
-<sub>Onboarding · Home dashboard · Relay control · Settings (themes + app-icon styles). Home/Relay are shown without a Flipper paired — the live-data screens (device info, files, screen mirror, WiFi/Marauder, AI Radar, Claude Buddy) look best on a connected device.</sub>
+<sub>Onboarding · Home with a simulated Flipper display · Relay control · Personalization. A live connection shows the actual Flipper screen.</sub>
 
 ## Features
 
@@ -110,7 +114,7 @@ See the [Field Kit guide](docs/field-kit.md) and [1.12.0 release notes](docs/rel
 - **all-the-plugins** auto-updater and ~daily background notifications for new plugin packs and ESP32 firmware (local only, no account).
 - **Live Activity** for installs (plugin packs *and* firmware packages) — live per-file progress on the lock screen and Dynamic Island, with a screen-awake/background guard. If iOS exhausts its finite background window, the active BLE write stops at a safe boundary and can be retried without promoting a partial file.
 - **Live Activity** — accurate install progress on the Lock Screen and Dynamic Island for firmware packages, firmware staging, and plugin installs.
-- Card-based UI; **4 app-icon styles** — Light, Dark, Liquid Glass, Liquid Glass · Dark — plus an **Auto** icon that follows the system appearance; light/dark themes.
+- A fixed Home screen puts your six Quick Access shortcuts above a two-by-two Updates grid. Open **Tools** for the rest. **Settings → Personalization → App icon** offers Dolphin and Tide in addition to Classic Light, Classic Dark and both Clear styles.
 
 ## App Bridge (FAB1 / FAB2)
 
@@ -157,7 +161,7 @@ The repository contains the complete SwiftUI application, Live Activity extensio
 tests, Feather source metadata and release scripts. The internal Xcode target
 remains unchanged internally to preserve the existing iOS update identity.
 
-Prerequisites: Xcode 16+, XcodeGen and Swift Protobuf.
+Prerequisites: Xcode 27 or later with the iOS 27 SDK, XcodeGen and Swift Protobuf.
 
 ```sh
 brew install xcodegen swift-protobuf protobuf
@@ -169,7 +173,7 @@ your own certificate using Feather, SideStore, AltStore or Sideloadly.
 
 ## Requirements
 
-- iPhone on **iOS 17+**, a Flipper Zero, and (for most integrations) the independent **[Tumoflip](https://github.com/squazaryu/tumoflip)** firmware with App Bridge.
+- iPhone on **iOS 27+**, a Flipper Zero, and (for most integrations) the independent **[Tumoflip](https://github.com/squazaryu/tumoflip)** firmware with App Bridge.
 - Optional: a Mac running the AI Radar / Claude Buddy relay daemon for the Claude Code features and the HA relay bridge.
 
 ## Releases

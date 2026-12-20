@@ -19,7 +19,7 @@ COMMIT="$(git rev-parse --short HEAD 2>/dev/null || echo local)"
 if ! git diff --quiet -- . ':!Sources/App/BuildInfo.swift'; then
   COMMIT="$COMMIT-dirty"
 fi
-echo "==> Validating Clear icon alpha assets"
+echo "==> Validating launcher and Feather icons"
 scripts/validate_icon_assets.sh
 
 echo "==> Stamping BuildInfo: v$VERSION · $COMMIT · $STAMP"

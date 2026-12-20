@@ -2,7 +2,7 @@ name: UnleashedCompanion
 options:
   bundleIdPrefix: com.tumoflip
   deploymentTarget:
-    iOS: "17.0"
+    iOS: "27.0"
   createIntermediateGroups: true
 
 packages:
@@ -18,8 +18,8 @@ packages:
 
 settings:
   base:
-    MARKETING_VERSION: "1.13.6"
-    CURRENT_PROJECT_VERSION: "298"
+    MARKETING_VERSION: "1.13.7"
+    CURRENT_PROJECT_VERSION: "299"
     SWIFT_VERSION: "5.9"
     DEVELOPMENT_TEAM: ""
     CODE_SIGN_STYLE: Manual
@@ -119,7 +119,7 @@ targets:
         GENERATE_INFOPLIST_FILE: "NO"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: "YES"
-        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: AppIcon-Mono AppIcon-Green AppIcon-Purple AppIcon-Dolphin
+        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: AppIcon-Tide AppIcon-Mono AppIcon-Green AppIcon-Purple AppIcon-Dolphin
 
   # Shared framework: holds the Live Activity attributes so the app and the extension
   # reference the SAME type (cross-module ActivityKit matching needs it).

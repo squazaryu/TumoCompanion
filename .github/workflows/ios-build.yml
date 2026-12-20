@@ -3,15 +3,6 @@ name: iOS build
 on:
   pull_request:
   workflow_dispatch:
-    inputs:
-      runner_label:
-        description: Hosted macOS runner (Intel fallback during ARM capacity shortages)
-        required: true
-        type: choice
-        default: macos-15
-        options:
-          - macos-15
-          - macos-15-intel
 
 permissions:
   contents: read
@@ -22,17 +13,23 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ${{ inputs.runner_label || 'macos-15' }}
-    # The Intel fallback needs a full build plus both complete XCTest invocations.
+    runs-on: xcode-27
     timeout-minutes: 90
     env:
-      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
       XCODE_JOBS: "2"
       HOMEBREW_NO_AUTO_UPDATE: "1"
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+      - name: Check Xcode and select an iOS 27 iPhone
+        run: |
+          set -euo pipefail
+          echo "DEVELOPER_DIR=$(xcode-select -p)" >> "$GITHUB_ENV"
+          xcodebuild -version
+          SDK_VERSION="$(xcrun --sdk iphonesimulator --show-sdk-version)"
+          SIMULATOR_ID="$(xcrun simctl list devices available --json | python3 scripts/select_ci_simulator.py "$SDK_VERSION")"
+          echo "TUMO_CI_SIMULATOR_ID=$SIMULATOR_ID" >> "$GITHUB_ENV"
       - name: Install project generator
         run: brew install xcodegen
       - name: Verify package overwrite protection
@@ -51,8 +48,10 @@ jobs:
           python3 scripts/test_catalog_refresh_wiring.py
       - name: Verify unambiguous firmware catalog labels
         run: python3 scripts/test_firmware_labels_host.py
-      - name: Verify existing releases cannot be overwritten
-        run: python3 scripts/test_publish_immutable_host.py
+      - name: Verify release immutability and minimum iOS in Feather
+        run: |
+          python3 scripts/test_publish_immutable_host.py
+          python3 scripts/test_publish_min_os_host.py
       - name: Verify bounded ranged-read policy without Bluetooth
         run: python3 scripts/test_rpc_read_budget_host.py
       - name: Verify BLE readiness and RPC evidence without Bluetooth
@@ -79,22 +78,6 @@ jobs:
           name: ios-build-diagnostics
           path: build/ipa-build.log
           retention-days: 3
-      - name: Select iPhone test destination
-        run: |
-          set -euo pipefail
-          SIMULATOR_ID="$(xcrun simctl list devices available --json | python3 -c '
-          import json, sys
-          devices = json.load(sys.stdin)["devices"]
-          candidates = [(runtime, device["udid"]) for runtime, entries in devices.items()
-                        if "iOS" in runtime for device in entries
-                        if device.get("isAvailable") and device["name"].startswith("iPhone")]
-          if not candidates:
-              raise SystemExit("No available iPhone simulator on CI")
-          runtime, udid = sorted(candidates)[-1]
-          print("CI simulator runtime:", runtime, file=sys.stderr)
-          print(udid)
-          ')"
-          echo "TUMO_CI_SIMULATOR_ID=$SIMULATOR_ID" >> "$GITHUB_ENV"
       - name: Test complete unit target
         run: |
           set -euo pipefail
@@ -118,6 +101,8 @@ jobs:
             -only-testing:UnleashedUITests/FieldReportsUITests \
             -only-testing:UnleashedUITests/FieldWorkflowsUITests \
             -only-testing:UnleashedUITests/ConnectionStatusUITests \
+            -only-testing:UnleashedUITests/LiveDeckHomeUITests \
+            -only-testing:UnleashedUITests/PocketIconUITests \
             -only-testing:UnleashedUITests/CatalogRefreshUITests \
             -only-testing:UnleashedUITests/FirmwareReleaseLabelUITests \
             -resultBundlePath build/ManagedPackages.xcresult \
