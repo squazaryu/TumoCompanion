@@ -73,6 +73,36 @@ if [ "$(plutil -extract CFBundleShortVersionString raw "$APP/Info.plist")" != "$
 fi
 codesign --verify --deep --strict "$APP"
 
+# Fail closed if the XcodeGen layout changes or an embedded target drifts.
+MIN_OS=$(python3 - "$APP" <<'PY'
+import plistlib, re, sys
+from pathlib import Path
+
+app = Path(sys.argv[1])
+project = Path("project.yml").read_text()
+options = re.findall(r'^options:\n((?:  [^\n]*\n)+)', project, re.MULTILINE)
+if len(options) != 1 or options[0].count("  deploymentTarget:") != 1 or options[0].count("    iOS:") != 1:
+    sys.exit("error: expected one options.deploymentTarget.iOS in project.yml")
+target = re.search(r'^  deploymentTarget:\n    iOS: "([0-9]+\.[0-9]+(?:\.[0-9]+)?)"$',
+                   options[0], re.MULTILINE)
+if not target:
+    sys.exit("error: invalid options.deploymentTarget.iOS in project.yml")
+expected = target.group(1)
+
+def minimum(bundle):
+    with (bundle / "Info.plist").open("rb") as stream:
+        value = plistlib.load(stream).get("MinimumOSVersion")
+    if value != expected:
+        sys.exit(f"error: {bundle.name} MinimumOSVersion {value!r} differs from project.yml ({expected})")
+    return value
+
+actual = minimum(app)
+minimum(app / "PlugIns/UnleashedWidgets.appex")
+minimum(app / "Frameworks/UnleashedShared.framework")
+print(actual)
+PY
+)
+
 echo "==> GitHub release"
 if gh release view "v$VER" --repo "$REPO" >/dev/null 2>&1; then
   echo "error: release v$VER appeared during build; publication stopped" >&2
@@ -98,9 +128,9 @@ if [ "$REMOTE_DIGEST" != "sha256:$LOCAL_SHA256" ]; then
 fi
 
 echo "==> Updating apps.json"
-python3 - "$VER" "$DATE" "$SIZE" "$DL" "$NOTES" <<'PY'
+python3 - "$VER" "$DATE" "$SIZE" "$DL" "$NOTES" "$MIN_OS" <<'PY'
 import json, sys
-ver, date, size, dl, notes = sys.argv[1:6]
+ver, date, size, dl, notes, min_os = sys.argv[1:]
 p = "apps.json"
 d = json.load(open(p))
 app = d["apps"][0]
@@ -111,7 +141,7 @@ app["downloadURL"] = dl
 app["size"] = int(size)
 vs = [v for v in app.get("versions", []) if v.get("version") != ver]
 vs.insert(0, {"version": ver, "date": date, "localizedDescription": notes,
-              "downloadURL": dl, "size": int(size), "minOSVersion": "17.0"})
+              "downloadURL": dl, "size": int(size), "minOSVersion": min_os})
 app["versions"] = vs
 json.dump(d, open(p, "w"), indent=2)
 print("apps.json now at", ver)
