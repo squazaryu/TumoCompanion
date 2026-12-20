@@ -50,7 +50,7 @@ esac
                 f'options:\n  deploymentTarget:\n    iOS: "{target}"\n'
                 'settings:\n  base:\n    MARKETING_VERSION: "99.0"\n')
             feed = work / "apps.json"
-            initial = json.dumps({"apps": [{"versions": HISTORY}]})
+            initial = json.dumps({"apps": [{"minOSVersion": "17.0", "versions": HISTORY}]})
             feed.write_text(initial)
             with zipfile.ZipFile(work / "build/TumoCompanion-unsigned.ipa", "w") as ipa:
                 for bundle, value in zip(BUNDLES, values):
@@ -66,7 +66,9 @@ esac
             for marker in ("created", "pushed"):
                 self.assertEqual((work / marker).exists(), success)
             if success:
-                versions = json.loads(feed.read_text())["apps"][0]["versions"]
+                app = json.loads(feed.read_text())["apps"][0]
+                self.assertEqual(app["minOSVersion"], target)
+                versions = app["versions"]
                 self.assertEqual(versions[0]["minOSVersion"], target)
                 self.assertEqual(versions[1:], HISTORY)
             else:

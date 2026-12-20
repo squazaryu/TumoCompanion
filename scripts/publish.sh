@@ -135,6 +135,7 @@ p = "apps.json"
 d = json.load(open(p))
 app = d["apps"][0]
 app["version"] = ver
+app["minOSVersion"] = min_os
 app["versionDate"] = date
 app["versionDescription"] = notes
 app["downloadURL"] = dl
