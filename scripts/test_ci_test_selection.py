@@ -5,24 +5,57 @@ import re
 import subprocess
 import sys
 
+from ci_ui import SHARDS, expected_cases, require_complete
+
 text = (Path(__file__).resolve().parents[1] / '.github/workflows/ios-build.yml').read_text()
 commands = re.findall(r'xcodebuild test.*?CODE_SIGNING_REQUIRED=NO', text, re.S)
 selections = [set(re.findall(r'-only-testing:([^\s\\]+)', command)) for command in commands]
 unit = [values for values in selections if 'UnleashedTests' in values]
 assert len(unit) == 1 and unit[0] == {'UnleashedTests'}, (
     'Complete unit target must run alone, without narrowing class or UI selectors', selections)
-ui = [values for values in selections if any(value.startswith('UnleashedUITests/') for value in values)]
-assert len(ui) == 1 and not any(value.startswith('UnleashedTests') for value in ui[0])
-assert {'UnleashedUITests/CommunityCleanupUITests', 'UnleashedUITests/FieldReportsUITests',
-        'UnleashedUITests/FieldWorkflowsUITests',
-        'UnleashedUITests/ConnectionStatusUITests', 'UnleashedUITests/LiveDeckHomeUITests',
-        'UnleashedUITests/PocketIconUITests'} <= ui[0]
+assert len(commands) == 1 and '-skip-testing:' not in commands[0]
 assert 'name: Test complete unit target\n' in text
-assert 'name: Test critical package channel and field UI\n' in text
-tap_suites = {f'UnleashedUITests/{area}TapAreaUITests'
-              for area in ('Settings', 'Catalog', 'Folder', 'Form', 'Service', 'Additional')}
-assert tap_suites <= ui[0], ('Missing hit-area regression tests', tap_suites - ui[0])
-print('Complete unit target and critical UI use independent Xcode invocations')
+assert '  build:\n    needs: ui\n' in text
+assert 'fail-fast: false' in text and 'continue-on-error:' not in text
+assert 'run: python3 scripts/ci_ui.py "${{ matrix.suite }}"' in text
+groups = re.search(r'^ +suite: \[([^\]]+)\]$', text, re.M)[1].split(', ')
+
+required = {
+    'CatalogRefreshUITests', 'CommunityCleanupUITests', 'FieldReportsUITests',
+    'FieldWorkflowsUITests', 'ConnectionStatusUITests', 'LiveDeckHomeUITests',
+    'FirmwareReleaseLabelUITests', 'PocketIconUITests',
+    'UpdateSourceLayoutUITests/testEmptyDevCatalogCanSwitchToStableInLightMode',
+    'UpdateSourceLayoutUITests/testEmptyDevCatalogCanSwitchToStableInDarkMode',
+}
+required.update({f'{area}TapAreaUITests' for area in (
+    'Settings', 'Catalog', 'Folder', 'Form', 'Service', 'Additional')})
+assert sorted(groups) == sorted(SHARDS)
+selectors = [case for group in groups for case in SHARDS[group]]
+assert len(selectors) == len(set(selectors)) and set(selectors) == required
+cases = [case for group in groups for case in expected_cases(group)]
+assert len(set(cases)) == len(cases) and len(cases) >= 79
+
+# An equal count is not sufficient: a duplicated or unexpected case must fail.
+expected = {'Example/a()', 'Example/b()'}
+passed = dict(result='Passed', totalTestCount=2, passedTests=2, skippedTests=0, failedTests=0)
+def check(summary, names):
+    nodes = [{'nodeType': 'Test Case', 'nodeIdentifier': name} for name in names]
+    require_complete(summary, {'testNodes': [{'children': nodes}]}, expected)
+
+check(passed, sorted(expected))
+for summary, names in [
+    ({**passed, 'skippedTests': 1, 'passedTests': 1}, sorted(expected)),
+    ({**passed, 'failedTests': 1, 'result': 'Failed'}, sorted(expected)),
+    (passed, ['Example/a()']),
+    (passed, ['Example/a()', 'Example/a()']),
+    (passed, ['Example/a()', 'Other/b()']),
+]:
+    try:
+        check(summary, names)
+    except ValueError:
+        continue
+    raise AssertionError(f'Invalid result accepted: {summary} {names}')
+print(f'Entire unit target; {len(cases)} UI cases across {len(groups)} mandatory groups')
 
 assert 'runs-on: xcode-27' in text
 assert 'python3 scripts/select_ci_simulator.py "$SDK_VERSION"' in text

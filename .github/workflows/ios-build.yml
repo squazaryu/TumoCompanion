@@ -12,7 +12,50 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  ui:
+    name: UI (${{ matrix.suite }})
+    runs-on: xcode-27
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        suite: [catalog, connection, field, home, tap-controls, tap-forms]
+    env:
+      XCODE_JOBS: "2"
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Check Xcode and select an iOS 27 iPhone
+        run: |
+          set -euo pipefail
+          echo "DEVELOPER_DIR=$(xcode-select -p)" >> "$GITHUB_ENV"
+          xcodebuild -version
+          SDK_VERSION="$(xcrun --sdk iphonesimulator --show-sdk-version)"
+          SIMULATOR_ID="$(xcrun simctl list devices available --json | python3 scripts/select_ci_simulator.py "$SDK_VERSION")"
+          echo "TUMO_CI_SIMULATOR_ID=$SIMULATOR_ID" >> "$GITHUB_ENV"
+      - name: Install project generator
+        run: brew install xcodegen
+      - name: Check test selection
+        run: python3 scripts/test_ci_test_selection.py
+      - name: Prepare simulator project
+        run: bash scripts/prepare_ios_project.sh
+      - name: Run UI checks
+        timeout-minutes: 45
+        run: python3 scripts/ci_ui.py "${{ matrix.suite }}"
+      - name: Upload UI result
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: ui-${{ matrix.suite }}-${{ github.sha }}-${{ github.run_attempt }}
+          path: build/UI-${{ matrix.suite }}.xcresult
+          if-no-files-found: error
+          retention-days: 7
+
   build:
+    needs: ui
     runs-on: xcode-27
     timeout-minutes: 90
     env:
@@ -88,41 +131,15 @@ jobs:
             -only-testing:UnleashedTests \
             -resultBundlePath build/AllUnitTests.xcresult \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
-      - name: Test critical package channel and field UI
-        run: |
-          set -euo pipefail
-          xcodebuild test -project UnleashedCompanion.xcodeproj \
-            -scheme UnleashedCompanion -configuration Debug \
-            -destination "platform=iOS Simulator,id=$TUMO_CI_SIMULATOR_ID" \
-            -jobs "$XCODE_JOBS" -parallel-testing-enabled NO \
-            -only-testing:UnleashedUITests/UpdateSourceLayoutUITests/testEmptyDevCatalogCanSwitchToStableInLightMode \
-            -only-testing:UnleashedUITests/UpdateSourceLayoutUITests/testEmptyDevCatalogCanSwitchToStableInDarkMode \
-            -only-testing:UnleashedUITests/CommunityCleanupUITests \
-            -only-testing:UnleashedUITests/FieldReportsUITests \
-            -only-testing:UnleashedUITests/FieldWorkflowsUITests \
-            -only-testing:UnleashedUITests/ConnectionStatusUITests \
-            -only-testing:UnleashedUITests/LiveDeckHomeUITests \
-            -only-testing:UnleashedUITests/PocketIconUITests \
-            -only-testing:UnleashedUITests/SettingsTapAreaUITests \
-            -only-testing:UnleashedUITests/CatalogTapAreaUITests \
-            -only-testing:UnleashedUITests/FolderTapAreaUITests \
-            -only-testing:UnleashedUITests/FormTapAreaUITests \
-            -only-testing:UnleashedUITests/ServiceTapAreaUITests \
-            -only-testing:UnleashedUITests/AdditionalTapAreaUITests \
-            -only-testing:UnleashedUITests/CatalogRefreshUITests \
-            -only-testing:UnleashedUITests/FirmwareReleaseLabelUITests \
-            -resultBundlePath build/ManagedPackages.xcresult \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
-      - name: Upload managed package test results
+      - name: Upload unit and coverage results
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
-          name: managed-package-tests-${{ github.sha }}
+          name: unit-tests-${{ github.sha }}-${{ github.run_attempt }}
           path: |
             build/AllUnitTests.xcresult
-            build/ManagedPackages.xcresult
             build/field-coverage/coverage.json
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 7
       - name: Upload candidate (not a release)
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
