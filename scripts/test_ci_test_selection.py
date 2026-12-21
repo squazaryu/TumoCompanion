@@ -27,11 +27,13 @@ required = {
     'UpdateSourceLayoutUITests/testEmptyDevCatalogCanSwitchToStableInLightMode',
     'UpdateSourceLayoutUITests/testEmptyDevCatalogCanSwitchToStableInDarkMode',
 }
+required.update({f'{area}TapAreaUITests' for area in (
+    'Settings', 'Catalog', 'Folder', 'Form', 'Service', 'Additional')})
 assert sorted(groups) == sorted(SHARDS)
 selectors = [case for group in groups for case in SHARDS[group]]
 assert len(selectors) == len(set(selectors)) and set(selectors) == required
 cases = [case for group in groups for case in expected_cases(group)]
-assert len(set(cases)) == len(cases) and len(cases) >= 52
+assert len(set(cases)) == len(cases) and len(cases) >= 79
 
 # An equal count is not sufficient: a duplicated or unexpected case must fail.
 expected = {'Example/a()', 'Example/b()'}

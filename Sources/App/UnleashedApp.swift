@@ -59,6 +59,11 @@ struct UnleashedApp: App {
                 .background(WindowStyleApplier(style: settings.appearance.uiStyle))
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
+            #if DEBUG && targetEnvironment(simulator)
+            // Hit tests exercise the real controls with local values. They
+            // never need discovery, refresh jobs or a permission prompt.
+            if ProcessInfo.processInfo.arguments.contains("-tap-areas-qa") { return }
+            #endif
             connection.setForegroundActive(phase == .active)
             // Coming back to the foreground: reattach to the Flipper. A Flipper
             // stops advertising while connected, so this reattaches to the held
@@ -86,7 +91,13 @@ struct RootView: View {
     @ViewBuilder
     var body: some View {
 #if DEBUG
-        if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "-catalog-refresh-qa"),
+        if ProcessInfo.processInfo.arguments.contains("-community-release-picker-qa") {
+            CommunityReleaseTapQAView()
+        } else if ProcessInfo.processInfo.arguments.contains("-folder-tap-qa") {
+            FolderTapQAView()
+        } else if ProcessInfo.processInfo.arguments.contains("-service-tap-qa") {
+            FieldServicesTapQAView()
+        } else if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "-catalog-refresh-qa"),
            ProcessInfo.processInfo.arguments.indices.contains(index + 1) {
             CatalogRefreshQAView(mode: ProcessInfo.processInfo.arguments[index + 1])
         } else if ProcessInfo.processInfo.arguments.contains("-panel-editor-qa") {

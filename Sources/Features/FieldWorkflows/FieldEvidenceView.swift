@@ -24,10 +24,14 @@ struct FieldEvidenceListView: View {
       FieldOperationSection(operation: operation)
       if inventories.count > 1 {
         Section("Compare saved inventories") {
-          Picker("Earlier snapshot", selection: $older) { inventoryOptions }
-            .pickerStyle(.menu).accessibilityIdentifier("field-inventory-older")
-          Picker("Later snapshot", selection: $newer) { inventoryOptions }
-            .pickerStyle(.menu).accessibilityIdentifier("field-inventory-newer")
+          RowChoiceMenu(title: "Earlier snapshot", value: snapshotTitle(older), selection: $older) {
+            inventoryOptions
+          }
+          .accessibilityIdentifier("field-inventory-older")
+          RowChoiceMenu(title: "Later snapshot", value: snapshotTitle(newer), selection: $newer) {
+            inventoryOptions
+          }
+          .accessibilityIdentifier("field-inventory-newer")
           Button("Compare snapshots") { compare() }
             .disabled(operation.busy || older.isEmpty || newer.isEmpty || older == newer)
             .accessibilityIdentifier("field-inventory-compare")
@@ -65,6 +69,9 @@ struct FieldEvidenceListView: View {
     .sheet(item: $comparison) { value in
       NavigationStack { InventoryComparisonView(comparison: value) }.dynamicTypeSize(textSize)
     }
+  }
+  private func snapshotTitle(_ path: String) -> String {
+    inventories.first { $0.path == path }?.name ?? "Choose snapshot"
   }
   @ViewBuilder private var inventoryOptions: some View {
     Text("Choose snapshot").tag("")

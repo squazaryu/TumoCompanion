@@ -137,18 +137,18 @@ struct DolphinGalleryView: View {
     private var profileCard: some View {
         SectionCard(title: "Desktop profile", systemImage: "sparkles.rectangle.stack") {
             Toggle("Use collection", isOn: $model.enabled)
+                .toggleStyle(RowSwitchStyle())
                 .tint(Theme.accent)
 
             Divider().opacity(0.4)
 
-            LabeledContent("Collection") {
-                Picker("Collection", selection: $model.activeCollectionID) {
-                    ForEach(model.availableCollections) { collection in
-                        Text(collection.name).tag(collection.id)
-                    }
+            RowChoiceMenu(title: "Collection", value: model.activeCollection.name,
+                          selection: $model.activeCollectionID, inList: false) {
+                ForEach(model.availableCollections) { collection in
+                    Text(collection.name).tag(collection.id)
                 }
-                .labelsHidden()
             }
+            .accessibilityIdentifier("gallery-collection-picker")
 
             Picker("Order", selection: $model.order) {
                 ForEach(DolphinProfileOrder.allCases) { order in
@@ -428,7 +428,8 @@ private struct DolphinCollectionEditor: View {
             VStack(spacing: 14) {
                 TextField("Collection name", text: $name)
                     .textInputAutocapitalization(.words)
-                    .padding(12)
+                    .accessibilityIdentifier("gallery-collection-name")
+                    .tapToFocusField(horizontalPadding: 12)
                     .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
 
                 HStack {

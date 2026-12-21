@@ -16,6 +16,8 @@ SHARDS = {
     "connection": ("ConnectionStatusUITests", "PocketIconUITests"),
     "field": ("CommunityCleanupUITests", "FieldReportsUITests", "FieldWorkflowsUITests"),
     "home": ("FirmwareReleaseLabelUITests", "LiveDeckHomeUITests"),
+    "tap-controls": ("CatalogTapAreaUITests", "FolderTapAreaUITests", "SettingsTapAreaUITests"),
+    "tap-forms": ("AdditionalTapAreaUITests", "FormTapAreaUITests", "ServiceTapAreaUITests"),
 }
 
 

@@ -821,6 +821,7 @@ struct PluginUpdatesDetailView: View {
                 }
             }
         }
+        .toggleStyle(RowSwitchStyle())
         .frame(minHeight: 44)
     }
 
@@ -980,61 +981,13 @@ struct PluginReleasePickerView: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        List {
-            Section {
-                Button {
-                    updater.setManualReleaseTag(nil)
-                    dismiss()
-                } label: {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text("Auto").foregroundStyle(.primary)
-                            Text("Newest complete published pack")
-                                .font(.caption2).foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        if updater.manualReleaseTag == nil {
-                            Image(systemName: "checkmark").foregroundStyle(Theme.accent)
-                        }
-                    }
-                }
-                .buttonStyle(.plain)
-            }
-
-            Section {
-                if updater.loadingReleases && updater.availableReleases.isEmpty {
-                    HStack { Spacer(); ProgressView(); Spacer() }
-                } else if updater.availableReleases.isEmpty {
-                    Text("Couldn't load releases from GitHub.")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-                ForEach(updater.availableReleases) { release in
-                    Button {
-                        updater.setManualReleaseTag(release.tag)
-                        dismiss()
-                    } label: {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(release.tag).foregroundStyle(release.hasPacks ? .primary : .secondary)
-                                Text(release.publishedAt, style: .date)
-                                    .font(.caption2).foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            if !release.hasPacks {
-                                Text("no packs").font(.caption2).foregroundStyle(Theme.warning)
-                            } else if updater.manualReleaseTag == release.tag {
-                                Image(systemName: "checkmark").foregroundStyle(Theme.accent)
-                            }
-                        }
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(!release.hasPacks)
-                }
-            } header: {
-                Text("Recent releases")
-            } footer: {
-                Text("Auto checks the newest complete pack, including same-day follow-ups. Selecting a release here pins it until you choose Auto again.")
-            }
+        PluginReleaseChoices(
+            releases: updater.availableReleases,
+            selection: updater.manualReleaseTag,
+            loading: updater.loadingReleases
+        ) { tag in
+            updater.setManualReleaseTag(tag)
+            dismiss()
         }
         .navigationTitle("Release")
         .navigationBarTitleDisplayMode(.inline)
@@ -1045,3 +998,89 @@ struct PluginReleasePickerView: View {
         .task { await updater.loadAvailableReleases(forceRemote: true) }
     }
 }
+
+private struct PluginReleaseChoices: View {
+    let releases: [PluginReleaseInfo]
+    let selection: String?
+    let loading: Bool
+    let onPick: (String?) -> Void
+
+    var body: some View {
+        List {
+            Section {
+                Button {
+                    onPick(nil)
+                } label: {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("Auto").foregroundStyle(.primary)
+                            Text("Newest complete published pack")
+                                .font(.caption2).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        if selection == nil {
+                            Image(systemName: "checkmark").foregroundStyle(Theme.accent)
+                        }
+                    }
+                    .rowActionLabel()
+                }
+                .buttonStyle(.plain)
+                .listRowInsets(EdgeInsets())
+                .accessibilityIdentifier("community-release-auto")
+            }
+
+            Section {
+                if loading && releases.isEmpty {
+                    HStack { Spacer(); ProgressView(); Spacer() }
+                } else if releases.isEmpty {
+                    Text("Couldn't load releases from GitHub.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                ForEach(releases) { release in
+                    Button {
+                        onPick(release.tag)
+                    } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(release.tag).foregroundStyle(release.hasPacks ? .primary : .secondary)
+                                Text(release.publishedAt, style: .date)
+                                    .font(.caption2).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            if !release.hasPacks {
+                                Text("no packs").font(.caption2).foregroundStyle(Theme.warning)
+                            } else if selection == release.tag {
+                                Image(systemName: "checkmark").foregroundStyle(Theme.accent)
+                            }
+                        }
+                        .rowActionLabel()
+                    }
+                    .buttonStyle(.plain)
+                    .listRowInsets(EdgeInsets())
+                    .disabled(!release.hasPacks)
+                    .accessibilityIdentifier("community-release-\(release.tag)")
+                }
+            } header: {
+                Text("Recent releases")
+            } footer: {
+                Text("Auto checks the newest complete pack, including same-day follow-ups. Selecting a release here pins it until you choose Auto again.")
+            }
+        }
+    }
+}
+
+#if DEBUG
+struct CommunityReleaseTapQAView: View {
+    @State private var selected: String?
+    private let releases = ["fixture-1", "fixture-2", "unavailable"].map {
+        PluginReleaseInfo(tag: $0, publishedAt: Date(timeIntervalSince1970: 1_700_000_000), hasPacks: $0 != "unavailable")
+    }
+
+    var body: some View {
+        VStack {
+            Text(selected ?? "Auto").accessibilityIdentifier("community-release-result")
+            PluginReleaseChoices(releases: releases, selection: selected, loading: false) { selected = $0 }
+        }
+    }
+}
+#endif

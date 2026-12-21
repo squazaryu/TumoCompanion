@@ -127,7 +127,7 @@ struct TumoNetView: View {
             TextField("Message", text: $model.text, axis: .vertical)
                 .lineLimit(2...4)
                 .textInputAutocapitalization(.sentences)
-                .padding(12)
+                .tapToFocusField(horizontalPadding: 12)
                 .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
 
             HStack {

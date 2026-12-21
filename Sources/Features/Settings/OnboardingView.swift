@@ -74,7 +74,7 @@ struct OnboardingView: View {
 
     @ViewBuilder private var actions: some View {
         Button(action: onDone) {
-            Text("Skip").frame(minWidth: 44, minHeight: 44)
+            Text("Skip").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
         }
         .foregroundStyle(.primary)
         .accessibilityLabel("Skip introduction")

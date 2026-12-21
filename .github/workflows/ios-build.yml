@@ -20,7 +20,7 @@ jobs:
       fail-fast: false
       max-parallel: 4
       matrix:
-        suite: [catalog, connection, field, home]
+        suite: [catalog, connection, field, home, tap-controls, tap-forms]
     env:
       XCODE_JOBS: "2"
       HOMEBREW_NO_AUTO_UPDATE: "1"

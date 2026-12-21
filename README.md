@@ -6,7 +6,7 @@
 
 **A native iOS companion for Flipper Zero** — BLE/USB SD file access, screen mirror, Sub-GHz/NFC, a Sber smart-relay failsafe, Marauder log analysis, ESP32 firmware flashing, and live Claude Code status on your Flipper.
 
-![version](https://img.shields.io/badge/version-1.13.8-F36E12)
+![version](https://img.shields.io/badge/version-1.13.9-F36E12)
 ![platform](https://img.shields.io/badge/iOS-27%2B-black?logo=apple)
 ![SwiftUI](https://img.shields.io/badge/SwiftUI-5.9-orange?logo=swift)
 ![transport](https://img.shields.io/badge/transport-BLE%20%2B%20USB%20SD-blue?logo=bluetooth)
@@ -32,7 +32,7 @@
 
 ## Install (Feather / AltStore)
 
-**1.13.8 requires iOS 27.0 or later.** For iOS 17–26, keep
+**1.13.9 requires iOS 27.0 or later.** For iOS 17–26, keep
 [1.13.6 (298)](https://github.com/squazaryu/TumoCompanion/releases/tag/v1.13.6).
 It remains in the same source's version history.
 

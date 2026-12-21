@@ -49,7 +49,9 @@ struct FieldReportsView: View {
                                     }
                                     Spacer(minLength: 8)
                                     Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
-                                }.padding(.vertical, 4)
+                                }
+                                .padding(.vertical, 4)
+                                .rowActionLabel(inList: false)
                             }.accessibilityIdentifier("field-report-open-\(file.name)")
                         }
                     }
@@ -159,17 +161,21 @@ struct FieldReportDetailView: View {
         let selectedSensor = groups.contains(sensor) ? sensor : (groups.first ?? "")
         let points = filtered.series(column: selected).filter { report.kind != .sensors || $0.group == selectedSensor }
         return SectionCard(title: "Session history", systemImage: "chart.xyaxis.line") {
-            Picker("Measurement", selection: Binding(get: { selected }, set: { metric = $0 })) {
+            RowChoiceMenu(title: "Measurement", value: options.first { $0.0 == selected }?.1 ?? selected,
+                          selection: Binding(get: { selected }, set: { metric = $0 }), inList: false) {
                 ForEach(options, id: \.0) { key, title in Text(title).tag(key) }
-            }.pickerStyle(.menu)
+            }
+            .accessibilityIdentifier("field-measurement-picker")
             if report.objects.count > 1 {
-                Picker("Object", selection: $object) {
+                RowChoiceMenu(title: "Object", value: object.isEmpty ? "All objects" : object,
+                              selection: $object, inList: false) {
                     Text("All objects").tag("")
                     ForEach(report.objects, id: \.self) { Text($0).tag($0) }
                 }
             }
             if report.kind == .sensors && groups.count > 1 {
-                Picker("Sensor", selection: Binding(get: { selectedSensor }, set: { sensor = $0 })) {
+                RowChoiceMenu(title: "Sensor", value: selectedSensor,
+                              selection: Binding(get: { selectedSensor }, set: { sensor = $0 }), inList: false) {
                     ForEach(groups, id: \.self) { Text($0).tag($0) }
                 }
             }
