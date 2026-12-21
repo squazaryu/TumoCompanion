@@ -5,8 +5,7 @@ struct PersonalizationSettingsView: View {
     @EnvironmentObject private var settings: SettingsStore
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.scenePhase) private var scenePhase
-    @State private var icons = AppIconSelection()
-    @State private var requestedIcon: AppIconOption?
+    private let icons = AppIconSelection.shared
 
     var body: some View {
         CardScroll {
@@ -44,8 +43,13 @@ struct PersonalizationSettingsView: View {
                         .accessibilityIdentifier("app-icon-unsupported")
                 }
                 if icons.issue?.option.isFeatured == true { errorMessage }
-                Text("Your Home Screen settings control the Light, Dark, Tinted or Clear appearance.")
-                    .settingsDescription()
+                if icons.currentName != icons.reportedName && icons.issue == nil {
+                    Text("If your Home Screen shows a different icon, tap the one you want again.")
+                        .settingsDescription()
+                } else {
+                    Text("Your Home Screen settings control the Light, Dark, Tinted or Clear appearance.")
+                        .settingsDescription()
+                }
             }
 
             SectionCard(title: "More icons", systemImage: "square.grid.2x2") {
@@ -63,12 +67,6 @@ struct PersonalizationSettingsView: View {
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .active { icons.refresh() }
         }
-        .task(id: requestedIcon) {
-            guard let requestedIcon else { return }
-            await icons.select(requestedIcon)
-            if !Task.isCancelled { self.requestedIcon = nil }
-        }
-        .onDisappear { requestedIcon = nil }
         .onChange(of: icons.issue?.message) { _, message in
             if let message { UIAccessibility.post(notification: .announcement, argument: message) }
         }
@@ -102,7 +100,7 @@ struct PersonalizationSettingsView: View {
         let layout = stacked
             ? AnyLayout(VStackLayout(spacing: 8))
             : AnyLayout(HStackLayout(spacing: 12))
-        return Button { requestedIcon = option } label: {
+        return Button { icons.select(option) } label: {
             layout {
                 iconPreview(option)
                 Text(option.label)
@@ -128,10 +126,11 @@ struct PersonalizationSettingsView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text("\(option.label) app icon"))
+        .accessibilityHint(selected ? Text("Tap to apply this icon again.") : Text(""))
         .accessibilityValue(icons.pending == option ? Text("Changing…") : Text(""))
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("app-icon-\(option.id)")
-        .disabled(requestedIcon != nil || icons.pending != nil ||
+        .disabled(icons.pending != nil ||
                   !icons.hasAlternates || !UIApplication.shared.supportsAlternateIcons)
     }
 

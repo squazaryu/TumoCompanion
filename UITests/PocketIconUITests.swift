@@ -1,4 +1,5 @@
 #if targetEnvironment(simulator)
+import UIKit
 import XCTest
 
 final class PocketIconUITests: XCTestCase {
@@ -13,8 +14,9 @@ final class PocketIconUITests: XCTestCase {
         app.buttons["app-icon-\(id)"]
     }
 
-    private func openPicker(_ appearance: String, largeText: Bool = false) {
+    private func openPicker(_ appearance: String, largeText: Bool = false, staleRead: Bool = false) {
         app.launchArguments = ["-onboardingDone", "YES", "-appearanceMode", appearance, "-AppleLanguages", "(en)"]
+        if staleRead { app.launchArguments.append("-icon-stale-primary-qa") }
         if largeText {
             app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         }
@@ -101,7 +103,24 @@ final class PocketIconUITests: XCTestCase {
         captureHomeScreen("Dolphin")
     }
 
-    private func captureHomeScreen(_ name: String) {
+    func testStaleNameAcrossRelaunchStillChangesSpringBoard() throws {
+        // Only the read is simulated: both choices go through the real system API.
+        openPicker("light", staleRead: true)
+        XCTAssertTrue(button("tide").isEnabled)
+        select("tide")
+        let tide = try iconPixels(captureHomeScreen("Tide with stale readback"))
+        app.terminate()
+        openPicker("light", staleRead: true)
+        XCTAssertTrue(button("tide").isSelected)
+        XCTAssertFalse(app.staticTexts["app-icon-error"].exists)
+        select("primary")
+        let dolphin = try iconPixels(captureHomeScreen("Dolphin after stale readback"))
+        let changed = zip(tide, dolphin).filter { abs(Int($0) - Int($1)) > 48 }
+        XCTAssertGreaterThan(changed.count, tide.count / 25, "SpringBoard kept the same artwork")
+    }
+
+    @discardableResult
+    private func captureHomeScreen(_ name: String) -> XCUIScreenshot {
         XCUIDevice.shared.press(.home)
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         _ = springboard.wait(for: .runningForeground, timeout: 4)
@@ -110,9 +129,25 @@ final class PocketIconUITests: XCTestCase {
         if !icon.waitForExistence(timeout: 2) { springboard.swipeLeft() }
         XCTAssertTrue(icon.waitForExistence(timeout: 4))
         XCTAssertTrue(icon.isHittable)
+        let image = icon.screenshot()
         attach("SpringBoard \(name)")
         app.activate()
         XCTAssertTrue(button("primary").waitForExistence(timeout: 4))
+        return image
+    }
+
+    // The icon AX element can include the caption. Sample only its central
+    // artwork, omitting the label, badge and rounded corners.
+    private func iconPixels(_ shot: XCUIScreenshot) throws -> [UInt8] {
+        let image = try XCTUnwrap(shot.image.cgImage)
+        let size = 32
+        let context = try XCTUnwrap(CGContext(
+            data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: size,
+            space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue
+        ))
+        context.draw(image, in: CGRect(x: 0, y: 0, width: size, height: size))
+        let data = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+        return (9..<27).flatMap { y in (9..<23).map { x in data[y * size + x] } }
     }
 
     private func select(_ id: String) {
