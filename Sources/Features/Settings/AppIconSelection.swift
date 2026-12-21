@@ -9,6 +9,7 @@ final class AppIconSelection {
     struct Issue {
         let option: AppIconOption
         let message: String
+        let priorName: String?
     }
 
     private(set) var pending: AppIconOption?
@@ -17,6 +18,7 @@ final class AppIconSelection {
     // Optional *option*, not optional name: primary (nil) is also a real choice.
     private var accepted: AppIconOption?
     var currentName: String? {
+        if let issue { return issue.priorName }
         if let accepted { return accepted.alternateName }
         return reportedName
     }
@@ -74,10 +76,12 @@ final class AppIconSelection {
     func refresh() {
         guard pending == nil else { return }
         let observed = readName()
-        // A matching value that was already there before a failed request
-        // is not proof of a change (especially nil on a failed reset).
-        if let issue, observed != reportedName, observed == issue.option.alternateName {
-            accepted = issue.option
+        // A stale nil cannot confirm a rejected reset. Only an independent
+        // transition to a declared, named alternate resolves an old warning.
+        if let issue, let observed, declared.contains(observed),
+           observed != reportedName, observed == issue.option.alternateName {
+            accepted = nil
+            defaults?.removeObject(forKey: Self.lagKey)
             self.issue = nil
         }
         reportedName = observed
@@ -98,9 +102,11 @@ final class AppIconSelection {
     func select(_ option: AppIconOption) -> Task<Void, Never>? {
         guard pending == nil else { return nil }
         refresh()
+        let priorName = currentName
         let requested = option.alternateName
         if let requested, !declared.contains(requested) {
-            issue = Issue(option: option, message: "\(option.label) is missing from this installation. Re-sign the original IPA without replacing its icon.")
+            issue = Issue(option: option, message: "\(option.label) is missing from this installation. Re-sign the original IPA without replacing its icon.",
+                          priorName: priorName)
             return nil
         }
 
@@ -120,7 +126,7 @@ final class AppIconSelection {
             } catch is CancellationError where Task.isCancelled {
                 return
             } catch {
-                issue = Issue(option: option, message: option.changeError(error))
+                issue = Issue(option: option, message: option.changeError(error), priorName: priorName)
             }
         }
     }

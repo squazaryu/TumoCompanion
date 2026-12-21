@@ -129,6 +129,31 @@ final class PocketIconOptionTests: XCTestCase {
     }
 
     @MainActor
+    func testTransientNilAfterRejectedResetDoesNotHideFailureOrSavePrimary() async throws {
+        let suite = "icon-tests-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        var reported: String?
+        func picker() -> AppIconSelection {
+            AppIconSelection(declared: ["AppIcon-Tide"], readName: { reported }, setName: { name in
+                reported = name
+                if name == nil { throw NSError(domain: "Launcher", code: 35) }
+            }, defaults: defaults)
+        }
+        let state = picker()
+        await state.select(.tide)?.value
+        await state.select(.primary)?.value
+        XCTAssertNil(state.reportedName)
+        XCTAssertEqual(state.issue?.option, .primary)
+        XCTAssertEqual(state.currentName, "AppIcon-Tide")
+        reported = "AppIcon-Tide"
+        state.refresh()
+        XCTAssertNotNil(state.issue)
+        XCTAssertEqual(state.currentName, reported)
+        XCTAssertEqual(picker().currentName, reported)
+    }
+
+    @MainActor
     func testLateTransitionToFailedTargetClearsObsoleteErrorWithoutRetry() async {
         var reported: String?
         var attempts = 0

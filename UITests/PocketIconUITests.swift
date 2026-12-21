@@ -108,12 +108,16 @@ final class PocketIconUITests: XCTestCase {
         openPicker("light", staleRead: true)
         XCTAssertTrue(button("tide").isEnabled)
         select("tide")
+        let lag = app.staticTexts["app-icon-readback-lag"]
+        XCTAssertTrue(lag.waitForExistence(timeout: 5))
         let tide = try iconPixels(captureHomeScreen("Tide with stale readback"))
         app.terminate()
         openPicker("light", staleRead: true)
         XCTAssertTrue(button("tide").isSelected)
+        XCTAssertTrue(lag.waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["app-icon-error"].exists)
         select("primary")
+        XCTAssertTrue(lag.waitForNonExistence(timeout: 5))
         let dolphin = try iconPixels(captureHomeScreen("Dolphin after stale readback"))
         let changed = zip(tide, dolphin).filter { abs(Int($0) - Int($1)) > 48 }
         XCTAssertGreaterThan(changed.count, tide.count / 25, "SpringBoard kept the same artwork")

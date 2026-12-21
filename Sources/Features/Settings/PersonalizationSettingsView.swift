@@ -46,6 +46,7 @@ struct PersonalizationSettingsView: View {
                 if icons.currentName != icons.reportedName && icons.issue == nil {
                     Text("If your Home Screen shows a different icon, tap the one you want again.")
                         .settingsDescription()
+                        .accessibilityIdentifier("app-icon-readback-lag")
                 } else {
                     Text("Your Home Screen settings control the Light, Dark, Tinted or Clear appearance.")
                         .settingsDescription()
