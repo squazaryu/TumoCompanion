@@ -19,13 +19,21 @@
         "https://raw.githubusercontent.com/squazaryu/TumoCompanion/main/screenshots/settings.png",
         "https://raw.githubusercontent.com/squazaryu/TumoCompanion/main/screenshots/onboarding.png"
       ],
-      "version": "1.13.8",
-      "versionDate": "2026-12-20",
-      "versionDescription": "# TumoCompanion 1.13.8 (300)\n\n## Classic Home\n\n- Restores the 1.13.6 layout: Flipper Console, Sources, Quick Access and the separate Tools button. Home still fits without scrolling.\n- Keeps the iOS 27 background update fixes, existing preferences and saved shortcuts.\n\n## App icons\n\n- Keeps Dolphin and Tide in **Settings \u2192 Personalization \u2192 App icon**, along with all four legacy alternatives.\n- Checks the installed icon list, confirms the selection with iOS and rechecks it on return. A delayed response no longer immediately produces an error. If the icon stays unchanged, the checkmark stays on the actual selection.\n- If the installed copy is missing its alternate icons, sign the original IPA without a custom icon override.\n\nRequires **iOS 27.0 or later**. Refresh the existing Feather source and sign with your certificate. No firmware, FW Packages, reset or data migration is needed. For iOS 17\u201326, keep 1.13.6 (298).",
-      "downloadURL": "https://github.com/squazaryu/TumoCompanion/releases/download/v1.13.8/TumoCompanion-unsigned.ipa",
-      "size": 26696400,
+      "version": "1.13.9",
+      "versionDate": "2026-12-21",
+      "versionDescription": "# TumoCompanion 1.13.9 (301)\n\n## Easier tapping\n\n- Tap the label or the empty space in single-choice rows, including Community releases, destination folders, panel options, gallery collections and report measurements.\n- Switches in cards and per-file selections respond to the label as well as the switch. Disabled options stay disabled.\n- Tap inside the padding of supported text fields to focus them. Adjacent actions such as Add, Clear and Remove have separate targets.\n- Keep the classic Home layout, Dolphin and Tide icons, and iOS 27 background updates from 1.13.8.\n\nRequires iOS 27.0 or later. Refresh the existing Feather source and sign with your certificate. No firmware or FW Packages change, reset or migration is required.",
+      "downloadURL": "https://github.com/squazaryu/TumoCompanion/releases/download/v1.13.9/TumoCompanion-unsigned.ipa",
+      "size": 26744167,
       "minOSVersion": "27.0",
       "versions": [
+        {
+          "version": "1.13.9",
+          "date": "2026-12-21",
+          "localizedDescription": "# TumoCompanion 1.13.9 (301)\n\n## Easier tapping\n\n- Tap the label or the empty space in single-choice rows, including Community releases, destination folders, panel options, gallery collections and report measurements.\n- Switches in cards and per-file selections respond to the label as well as the switch. Disabled options stay disabled.\n- Tap inside the padding of supported text fields to focus them. Adjacent actions such as Add, Clear and Remove have separate targets.\n- Keep the classic Home layout, Dolphin and Tide icons, and iOS 27 background updates from 1.13.8.\n\nRequires iOS 27.0 or later. Refresh the existing Feather source and sign with your certificate. No firmware or FW Packages change, reset or migration is required.",
+          "downloadURL": "https://github.com/squazaryu/TumoCompanion/releases/download/v1.13.9/TumoCompanion-unsigned.ipa",
+          "size": 26744167,
+          "minOSVersion": "27.0"
+        },
         {
           "version": "1.13.8",
           "date": "2026-12-20",
