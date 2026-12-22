@@ -19,13 +19,21 @@
         "https://raw.githubusercontent.com/squazaryu/TumoCompanion/main/screenshots/settings.png",
         "https://raw.githubusercontent.com/squazaryu/TumoCompanion/main/screenshots/onboarding.png"
       ],
-      "version": "1.13.9",
-      "versionDate": "2026-12-21",
-      "versionDescription": "# TumoCompanion 1.13.9 (301)\n\n## Easier tapping\n\n- Tap the label or the empty space in single-choice rows, including Community releases, destination folders, panel options, gallery collections and report measurements.\n- Switches in cards and per-file selections respond to the label as well as the switch. Disabled options stay disabled.\n- Tap inside the padding of supported text fields to focus them. Adjacent actions such as Add, Clear and Remove have separate targets.\n- Keep the classic Home layout, Dolphin and Tide icons, and iOS 27 background updates from 1.13.8.\n\nRequires iOS 27.0 or later. Refresh the existing Feather source and sign with your certificate. No firmware or FW Packages change, reset or migration is required.",
-      "downloadURL": "https://github.com/squazaryu/TumoCompanion/releases/download/v1.13.9/TumoCompanion-unsigned.ipa",
-      "size": 26744167,
+      "version": "1.13.10",
+      "versionDate": "2026-12-22",
+      "versionDescription": "# TumoCompanion 1.13.10 (302)\n\n## Restore the original app icon\n\n- In Settings \u2192 Personalization \u2192 App icon, tap Dolphin to restore the pixel dolphin, even if it already has a checkmark.\n- Every deliberate selection now reaches iOS. A successful request no longer waits three extra seconds or shows an error just because iOS still reports the previous icon.\n- Keep the accepted choice when reopening Settings. Real iOS errors include the system code; no automatic retries are sent.\n\nRequires iOS 27.0 or later. Refresh the existing Feather source and sign the original IPA without overriding its icon. No reinstall, reset, firmware update or data migration is required.",
+      "downloadURL": "https://github.com/squazaryu/TumoCompanion/releases/download/v1.13.10/TumoCompanion-unsigned.ipa",
+      "size": 26741174,
       "minOSVersion": "27.0",
       "versions": [
+        {
+          "version": "1.13.10",
+          "date": "2026-12-22",
+          "localizedDescription": "# TumoCompanion 1.13.10 (302)\n\n## Restore the original app icon\n\n- In Settings \u2192 Personalization \u2192 App icon, tap Dolphin to restore the pixel dolphin, even if it already has a checkmark.\n- Every deliberate selection now reaches iOS. A successful request no longer waits three extra seconds or shows an error just because iOS still reports the previous icon.\n- Keep the accepted choice when reopening Settings. Real iOS errors include the system code; no automatic retries are sent.\n\nRequires iOS 27.0 or later. Refresh the existing Feather source and sign the original IPA without overriding its icon. No reinstall, reset, firmware update or data migration is required.",
+          "downloadURL": "https://github.com/squazaryu/TumoCompanion/releases/download/v1.13.10/TumoCompanion-unsigned.ipa",
+          "size": 26741174,
+          "minOSVersion": "27.0"
+        },
         {
           "version": "1.13.9",
           "date": "2026-12-21",
