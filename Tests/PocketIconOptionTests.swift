@@ -4,6 +4,176 @@ import XCTest
 @testable import UnleashedCompanion
 
 final class PocketIconOptionTests: XCTestCase {
+    @MainActor
+    func testStalePrimaryReadDoesNotBlockRestoringTheLauncher() async {
+        var launcher: String?
+        var requests: [String?] = []
+        let state = AppIconSelection(
+            declared: ["AppIcon-Tide"], readName: { nil },
+            setName: { name in requests.append(name); launcher = name }
+        )
+        await state.select(.tide)?.value
+        state.refresh()
+        XCTAssertEqual(launcher, "AppIcon-Tide")
+        XCTAssertEqual(state.currentName, "AppIcon-Tide")
+        XCTAssertNil(state.issue)
+        XCTAssertNil(state.pending)
+
+        await state.select(.primary)?.value
+        XCTAssertEqual(requests, ["AppIcon-Tide", nil])
+        XCTAssertNil(launcher)
+        XCTAssertNil(state.currentName)
+        XCTAssertNil(state.issue)
+    }
+
+    @MainActor
+    func testFreshPickerCanResetEvenIfItAlreadyReportsPrimary() async {
+        var launcher: String? = "AppIcon-Tide"
+        var requests: [String?] = []
+        let state = AppIconSelection(
+            declared: ["AppIcon-Tide"], readName: { nil },
+            setName: { name in requests.append(name); launcher = name }
+        )
+        await state.select(.primary)?.value
+        XCTAssertEqual(requests, [nil])
+        XCTAssertNil(launcher)
+    }
+
+    @MainActor
+    func testFailureDuringResetPreservesAcceptedTideAndAllowsRetry() async {
+        var writes: [String?] = []
+        let state = AppIconSelection(
+            declared: ["AppIcon-Tide"], readName: { nil },
+            setName: { name in
+                writes.append(name)
+                if writes.count == 2 { throw NSError(domain: "Launcher", code: 35) }
+            }
+        )
+        await state.select(.tide)?.value
+        await state.select(.primary)?.value
+        state.refresh()
+        XCTAssertNil(state.pending)
+        XCTAssertEqual(state.currentName, "AppIcon-Tide")
+        XCTAssertEqual(state.issue?.option, .primary)
+        XCTAssertTrue(state.issue?.message.contains("Launcher 35") == true)
+        await state.select(.primary)?.value
+        XCTAssertEqual(writes, ["AppIcon-Tide", nil, nil])
+        XCTAssertNil(state.currentName)
+        XCTAssertNil(state.issue)
+    }
+
+    @MainActor
+    func testAcceptedChoiceSurvivesOnlyTheSameStaleReportWithoutAnyLaunchWrite() async throws {
+        let suite = "icon-tests-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        var report: String?
+        var writes: [String?] = []
+        func picker() -> AppIconSelection {
+            AppIconSelection(declared: ["AppIcon-Tide", "AppIcon-Mono"],
+                             readName: { report }, setName: { writes.append($0) },
+                             defaults: defaults)
+        }
+        let original = picker()
+        await original.select(.tide)?.value
+        let reopened = picker()
+        XCTAssertEqual(reopened.currentName, "AppIcon-Tide")
+        report = "AppIcon-Tide"
+        reopened.refresh()
+        report = nil
+        reopened.refresh()
+        XCTAssertEqual(picker().currentName, "AppIcon-Tide")
+        report = "AppIcon-Mono"
+        XCTAssertEqual(picker().currentName, report)
+        report = nil
+        XCTAssertNil(picker().currentName)
+        XCTAssertEqual(writes, ["AppIcon-Tide"])
+    }
+
+    @MainActor
+    func testLateTideReportCannotUndoACompletedReset() async throws {
+        let suite = "icon-tests-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        var report: String?
+        var writes: [String?] = []
+        func picker() -> AppIconSelection {
+            AppIconSelection(declared: ["AppIcon-Tide"], readName: { report },
+                             setName: { writes.append($0) }, defaults: defaults)
+        }
+        let state = picker()
+        await state.select(.tide)?.value
+        await state.select(.primary)?.value
+        report = "AppIcon-Tide"
+        state.refresh()
+        XCTAssertNil(state.currentName)
+        XCTAssertNil(picker().currentName)
+        XCTAssertEqual(writes, ["AppIcon-Tide", nil])
+        report = nil
+        state.refresh()
+        XCTAssertNil(picker().currentName)
+    }
+
+    @MainActor
+    func testDoubleTapIsCoalescedBeforeTheTaskStarts() async throws {
+        var writes: [String?] = []
+        let state = AppIconSelection(declared: ["AppIcon-Tide"], readName: { nil },
+                                     setName: { writes.append($0) })
+        let first = try XCTUnwrap(state.select(.tide))
+        XCTAssertEqual(state.pending, .tide)
+        XCTAssertNil(state.select(.primary))
+        XCTAssertNil(state.select(.tide))
+        await first.value
+        XCTAssertEqual(writes, ["AppIcon-Tide"])
+        XCTAssertNil(state.pending)
+    }
+
+    @MainActor
+    func testTransientNilAfterRejectedResetDoesNotHideFailureOrSavePrimary() async throws {
+        let suite = "icon-tests-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        var reported: String?
+        func picker() -> AppIconSelection {
+            AppIconSelection(declared: ["AppIcon-Tide"], readName: { reported }, setName: { name in
+                reported = name
+                if name == nil { throw NSError(domain: "Launcher", code: 35) }
+            }, defaults: defaults)
+        }
+        let state = picker()
+        await state.select(.tide)?.value
+        await state.select(.primary)?.value
+        XCTAssertNil(state.reportedName)
+        XCTAssertEqual(state.issue?.option, .primary)
+        XCTAssertEqual(state.currentName, "AppIcon-Tide")
+        reported = "AppIcon-Tide"
+        state.refresh()
+        XCTAssertNotNil(state.issue)
+        XCTAssertEqual(state.currentName, reported)
+        XCTAssertEqual(picker().currentName, reported)
+    }
+
+    @MainActor
+    func testLateTransitionToFailedTargetClearsObsoleteErrorWithoutRetry() async {
+        var reported: String?
+        var attempts = 0
+        let state = AppIconSelection(
+            declared: ["AppIcon-Tide"], readName: { reported },
+            setName: { _ in
+                attempts += 1
+                throw NSError(domain: "Launcher", code: 35)
+            }
+        )
+        await state.select(.tide)?.value
+        state.refresh()
+        XCTAssertNotNil(state.issue)
+        reported = "AppIcon-Tide"
+        state.refresh()
+        XCTAssertNil(state.issue)
+        XCTAssertEqual(state.currentName, reported)
+        XCTAssertEqual(attempts, 1)
+    }
+
     func testPocketAndLegacyMappingsRemainDistinct() {
         let options = AppIconOption.allCases
         XCTAssertEqual(options.map(\.alternateName), [
@@ -48,14 +218,10 @@ final class PocketIconOptionTests: XCTestCase {
         }
     }
 
-    func testOnlyConfirmedIconChangesSucceed() {
-        let tide = AppIconOption.tide
-        XCTAssertNil(tide.changeError(actualName: "AppIcon-Tide", error: nil))
-        XCTAssertNil(AppIconOption.primary.changeError(actualName: nil, error: nil))
-        XCTAssertNotNil(tide.changeError(actualName: nil, error: nil))
-        XCTAssertNotNil(AppIconOption.primary.changeError(actualName: "AppIcon-Dolphin", error: nil))
+    func testOnlySystemErrorsShowAnErrorMessage() {
         let denied = NSError(domain: "Test", code: 1, userInfo: [NSLocalizedDescriptionKey: "Denied"])
-        XCTAssertTrue(tide.changeError(actualName: "AppIcon-Tide", error: denied)?.contains("Denied") == true)
+        XCTAssertTrue(AppIconOption.tide.changeError(denied).contains("Denied"))
+        XCTAssertTrue(AppIconOption.tide.changeError(denied).contains("Test 1"))
     }
 
     @MainActor
@@ -71,57 +237,49 @@ final class PocketIconOptionTests: XCTestCase {
             XCTFail("Do not ask UIKit for a missing icon")
         })
         XCTAssertFalse(selection.hasAlternates)
-        await selection.select(.tide)
+        await selection.select(.tide)?.value
         XCTAssertTrue(selection.issue?.message.contains("missing") == true)
         XCTAssertNil(selection.currentName)
         XCTAssertNil(selection.pending)
     }
 
     @MainActor
-    func testDelayedConfirmationReadsAgainWithoutRepeatedRequests() async {
+    func testLateConfirmationUpdatesReadbackWithoutSendingAgain() async {
         var actual: String?
         var writes: [String?] = []
-        var delays: [Duration] = []
         let state = AppIconSelection(
             declared: ["AppIcon-Tide"], readName: { actual },
-            setName: { writes.append($0) },
-            wait: { duration in
-                delays.append(duration)
-                if delays.count == 2 { actual = "AppIcon-Tide" }
-            }
+            setName: { writes.append($0) }
         )
-        await state.select(.tide)
-        XCTAssertEqual(writes, ["AppIcon-Tide"])
-        XCTAssertEqual(delays.count, 2)
+        await state.select(.tide)?.value
         XCTAssertEqual(state.currentName, "AppIcon-Tide")
+        XCTAssertNil(state.reportedName)
         XCTAssertNil(state.pending)
         XCTAssertNil(state.issue)
-        await state.select(.tide)
-        XCTAssertEqual(writes.count, 1)
+        actual = "AppIcon-Tide"
+        state.refresh()
+        XCTAssertEqual(state.reportedName, actual)
+        XCTAssertEqual(writes, ["AppIcon-Tide"])
     }
 
     @MainActor
-    func testUnconfirmedChangeRetainsRealSelectionUntilForegroundRefresh() async {
-        var actual: String?
-        var requests = 0
-        var total: Duration = .zero
+    func testResetIsAlsoAnAcceptedChoiceWhenReadbackStaysOnTide() async {
+        var reported: String? = "AppIcon-Tide"
+        var writes: [String?] = []
         let state = AppIconSelection(
-            declared: ["AppIcon-Tide"], readName: { actual },
-            setName: { _ in requests += 1 }, wait: { total += $0 }
+            declared: ["AppIcon-Tide"], readName: { reported },
+            setName: { writes.append($0) }
         )
-        await state.select(.tide)
-        XCTAssertEqual(total, .seconds(3))
-        XCTAssertEqual(requests, 1)
+        await state.select(.primary)?.value
+        state.refresh()
+        XCTAssertEqual(state.reportedName, "AppIcon-Tide")
         XCTAssertNil(state.currentName)
-        XCTAssertNil(state.pending)
-        XCTAssertTrue(state.issue?.message.contains("Dolphin") == true)
-        state.refresh()
-        XCTAssertNotNil(state.issue)
-        actual = "AppIcon-Tide"
-        state.refresh()
         XCTAssertNil(state.issue)
-        XCTAssertEqual(state.currentName, actual)
-        XCTAssertEqual(requests, 1)
+        XCTAssertNil(state.pending)
+        reported = nil
+        state.refresh()
+        XCTAssertNil(state.reportedName)
+        XCTAssertEqual(writes, [nil])
     }
 
     @MainActor
@@ -134,9 +292,9 @@ final class PocketIconOptionTests: XCTestCase {
                 XCTAssertNil(value)
                 actual = value
                 requests += 1
-            }, wait: { _ in XCTFail("No delay needed after immediate confirmation") }
+            }
         )
-        await state.select(.primary)
+        await state.select(.primary)?.value
         XCTAssertNil(state.issue)
         XCTAssertNil(state.currentName)
         XCTAssertEqual(requests, 1)
@@ -146,10 +304,9 @@ final class PocketIconOptionTests: XCTestCase {
     func testSystemErrorIsPreservedAndNeverRetried() async {
         let state = AppIconSelection(
             declared: ["AppIcon-Tide"], readName: { nil },
-            setName: { _ in throw NSError(domain: "Test", code: 25, userInfo: [NSLocalizedDescriptionKey: "Denied"]) },
-            wait: { _ in XCTFail("Never retry after a UIKit failure") }
+            setName: { _ in throw NSError(domain: "Test", code: 25, userInfo: [NSLocalizedDescriptionKey: "Denied"]) }
         )
-        await state.select(.tide)
+        await state.select(.tide)?.value
         state.refresh()
         XCTAssertTrue(state.issue?.message.contains("Denied") == true)
         XCTAssertNil(state.currentName)
@@ -157,7 +314,7 @@ final class PocketIconOptionTests: XCTestCase {
     }
 
     @MainActor
-    func testPendingRequestBlocksAnotherTapAndCancelsWithoutError() async {
+    func testPendingRequestBlocksAnotherTapWithoutError() async {
         var writes = 0
         weak var active: AppIconSelection?
         let state = AppIconSelection(
@@ -165,15 +322,15 @@ final class PocketIconOptionTests: XCTestCase {
             setName: { _ in
                 writes += 1
                 XCTAssertEqual(active?.pending, .tide)
-                if writes == 1 { await active?.select(.classicDark) }
-            }, wait: { _ in throw CancellationError() }
+                if writes == 1 { XCTAssertNil(active?.select(.classicDark)) }
+            }
         )
         active = state
-        await state.select(.tide)
+        await state.select(.tide)?.value
         XCTAssertEqual(writes, 1)
         XCTAssertNil(state.pending)
         XCTAssertNil(state.issue)
-        XCTAssertNil(state.currentName)
+        XCTAssertEqual(state.currentName, "AppIcon-Tide")
     }
 
     @MainActor
@@ -189,9 +346,9 @@ final class PocketIconOptionTests: XCTestCase {
                     started.fulfill()
                 }
                 actual = requested
-            }, wait: { _ in XCTFail("Cancelled observation must not keep polling") }
+            }
         )
-        let change = Task { await state.select(.tide) }
+        let change = try XCTUnwrap(state.select(.tide))
         await fulfillment(of: [started], timeout: 2)
         change.cancel()
         state.refresh()

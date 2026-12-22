@@ -49,13 +49,9 @@ enum AppIconOption: String, CaseIterable, Identifiable {
         }
     }
 
-    func changeError(actualName: String?, error: Error?) -> String? {
-        if let error { return "Couldn’t set \(label). \(error.localizedDescription)" }
-        guard actualName == alternateName else {
-            let active = Self.allCases.first { $0.alternateName == actualName }?.label ?? "another icon"
-            return "iOS still reports \(active) instead of \(label). Check the Home Screen, then return here to refresh."
-        }
-        return nil
+    func changeError(_ error: Error) -> String {
+        let reason = error as NSError
+        return "Couldn’t set \(label). \(reason.localizedDescription) (\(reason.domain) \(reason.code))"
     }
 }
 

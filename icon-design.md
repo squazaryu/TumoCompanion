@@ -28,6 +28,20 @@ PNG art at 84, 168 and 252 px for the featured pair (light + dark) and 48,
 Generate the Xcode project from project.yml, then run PocketIconOptionTests
 and PocketIconUITests on an isolated simulator.
 
+## Selection behavior (1.13.10)
+
+An explicit tap always requests the named icon, or nil for the primary one.
+The app owns the in-flight operation even if the picker disappears. Only
+one request runs at a time. A successful UIKit completion is not a guarantee
+that the next read has caught up: keep the accepted option across a stale
+read, without polling or changing the icon on launch. When the values
+disagree, the picker allows reapplying the desired icon. Only a matching
+stale observation restores the saved choice after a restart.
+
+The simulator-only stale-read test exercises the real UIKit setter and
+compares the launcher artwork before and after switching back to Dolphin.
+Physical acceptance requires the signed app on the target iPhone.
+
 ## Previous Pocket Home artwork (1.13.7)
 
 1.13.8 restores the 1.13.6 Home controls and system symbols. The launcher
