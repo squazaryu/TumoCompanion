@@ -1,5 +1,5 @@
 {
-  "release_tag": "23dec2026",
+  "release_tag": "25dec2026",
   "stems": {
     "24cxxprog": "Programmers",
     "4inrow": "Board",
@@ -331,6 +331,7 @@
     "tesla_mod": "GPIO",
     "tetris": "Puzzle",
     "text2sam": "Media",
+    "text_processor": "Editors",
     "text_viewer": "Editors",
     "theme_manager": "Tools",
     "tictactoe": "Board",
