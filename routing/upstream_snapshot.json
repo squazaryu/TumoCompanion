@@ -1,5 +1,5 @@
 {
-  "release_tag": "25dec2026",
+  "release_tag": "25dec2026p2",
   "stems": {
     "24cxxprog": "Programmers",
     "4inrow": "Board",
@@ -120,6 +120,7 @@
     "fmtx": "Sub-GHz",
     "fn_test": "Testers",
     "fordradiocode": "Calculators",
+    "fred_fm": "GPIO",
     "freq_analyzer_ext": "Analyzers",
     "fujitsu_ac_remote": "ACs",
     "furious_birds": "Arcade",
