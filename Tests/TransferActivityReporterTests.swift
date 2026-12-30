@@ -43,4 +43,33 @@ final class TransferActivityReporterTests: XCTestCase {
 
         XCTAssertTrue(events.isEmpty)
     }
+
+    func testPrepareDoesNotBlockAndDelayedFAB2SendsSingleBegin() async throws {
+        var ready = false
+        var events: [String] = []
+        let reporter = TransferActivityReporter(
+            channel: .ble,
+            heartbeatInterval: 0.02,
+            reasonProvider: { ready ? nil : "FAB2 not negotiated" },
+            commandSender: { command, _ in events.append(command) }
+        )
+
+        let started = Date()
+        let available = await reporter.prepare(timeout: 3)
+        XCTAssertFalse(available)
+        XCTAssertLessThan(Date().timeIntervalSince(started), 0.5)
+
+        reporter.begin("firmware packages")
+        try await Task.sleep(nanoseconds: 50_000_000)
+        XCTAssertTrue(events.isEmpty, "No event is sent before FAB2 is available.")
+
+        ready = true
+        try await Task.sleep(nanoseconds: 140_000_000)
+        reporter.end()
+
+        XCTAssertEqual(events.filter { $0 == "transfer_begin" }.count, 1)
+        XCTAssertEqual(events.first, "transfer_begin")
+        XCTAssertGreaterThanOrEqual(events.filter { $0 == "transfer_progress" }.count, 1)
+        XCTAssertEqual(events.last, "transfer_end")
+    }
 }

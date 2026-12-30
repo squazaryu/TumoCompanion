@@ -56,33 +56,15 @@ final class TransferActivityReporter {
         self.commandSender = commandSender
     }
 
-    /// Waits briefly for FAB2 to finish negotiating after the link reaches
-    /// `.ready` — there's a real gap (up to a few seconds) where `ble.state ==
-    /// .ready` but `appBridgeV2`/capabilities haven't landed yet from the
-    /// firmware's async capability probe. Calling `begin()` during that gap
-    /// silently drops the event and the on-device indicator never appears for
-    /// the rest of the transfer (companion issue #18).
-    ///
-    /// Only that specific gap is worth waiting out: every other unavailable
-    /// reason (no App Bridge service at all, capability missing, …) is
-    /// permanent for this connection, so waiting the full timeout would just
-    /// add dead time to every BLE install on firmware that doesn't support
-    /// this — those return immediately instead. `send()` logs the final
-    /// reason once `begin()` runs. Never fails the install: callers should
-    /// proceed regardless of the result.
+    /// Compatibility entry point for callers that used to wait for FAB2 here.
+    /// It no longer blocks: the on-device indicator gap (companion issue #18)
+    /// is handled by `begin()`, which queues `transfer_begin` until FAB2 and
+    /// the transfer capability are available. Never fails the install.
     func prepare(timeout: TimeInterval = 3) async -> Bool {
-        guard channel == .ble else { return false }
-        let deadline = Date().addingTimeInterval(timeout)
-        while true {
-            let reason = unavailableReason()
-            guard reason == "FAB2 not negotiated" else { return reason == nil }
-            guard Date() < deadline else { return false }
-            do {
-                try await Task.sleep(nanoseconds: 100_000_000)
-            } catch {
-                return false   // task cancelled — don't busy-spin re-checking a dead deadline
-            }
-        }
+        // Never block the first write waiting for FAB2. `begin()` now queues the
+        // initial transfer_begin until the transport becomes available.
+        _ = timeout
+        return unavailableReason() == nil
     }
 
     func begin(_ label: String) {
@@ -90,22 +72,49 @@ final class TransferActivityReporter {
         currentLabel = label
         lastPulse = .distantPast
         loggedSkipReason = nil
-        send("transfer_begin", label: label)
+        if unavailableReason() == nil {
+            send("transfer_begin", label: label)
+            startHeartbeatLoop()
+        } else {
+            // FAB2 can land a few seconds after the link becomes ready. Wait
+            // without blocking the transfer, send exactly one transfer_begin
+            // once available, then keep the indicator alive with heartbeats.
+            heartbeatTask = Task { @MainActor [weak self] in
+                guard let self else { return }
+                while !Task.isCancelled && self.unavailableReason() != nil {
+                    do {
+                        try await Task.sleep(nanoseconds: 100_000_000)
+                    } catch {
+                        return
+                    }
+                }
+                guard !Task.isCancelled, self.unavailableReason() == nil else { return }
+                self.send("transfer_begin", label: self.currentLabel)
+                await self.heartbeatLoop()
+            }
+        }
+    }
+
+    private func startHeartbeatLoop() {
         heartbeatTask = Task { @MainActor [weak self] in
             guard let self else { return }
-            let delay = UInt64(max(0.005, self.heartbeatInterval) * 1_000_000_000)
-            while !Task.isCancelled {
-                do {
-                    try await Task.sleep(nanoseconds: delay)
-                } catch {
-                    return
-                }
-                guard !Task.isCancelled else { return }
-                // The firmware clears the header wave after 30 seconds without a
-                // transfer event. A heartbeat keeps it active even while one large
-                // FAP is still inside a single DeviceFileStore.write call.
-                self.send("transfer_progress", label: self.currentLabel)
+            await self.heartbeatLoop()
+        }
+    }
+
+    private func heartbeatLoop() async {
+        let delay = UInt64(max(0.005, heartbeatInterval) * 1_000_000_000)
+        while !Task.isCancelled {
+            do {
+                try await Task.sleep(nanoseconds: delay)
+            } catch {
+                return
             }
+            guard !Task.isCancelled else { return }
+            // The firmware clears the header wave after 30 seconds without a
+            // transfer event. A heartbeat keeps it active even while one large
+            // FAP is still inside a single DeviceFileStore.write call.
+            send("transfer_progress", label: currentLabel)
         }
     }
 

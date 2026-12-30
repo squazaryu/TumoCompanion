@@ -520,6 +520,8 @@ struct ProtectedAppsView: View {
     @ObservedObject var updater: PluginUpdater
     @State private var newExclusion = ""
     @State private var selectedDetail: ProtectedReviewDetail?
+    @State private var pendingUnprotect: String?
+    @State private var protectionFailure: String?
 
     var body: some View {
         List {
@@ -579,7 +581,7 @@ struct ProtectedAppsView: View {
                                 Label("Re-protect", systemImage: "lock.shield")
                             }.tint(Theme.indigo)
                         } else {
-                            Button(role: .destructive) { updater.removeExclusion(name) } label: {
+                            Button(role: .destructive) { pendingUnprotect = name } label: {
                                 Label("Unprotect", systemImage: "lock.open")
                             }
                         }
@@ -604,7 +606,7 @@ struct ProtectedAppsView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .swipeActions(edge: .trailing) {
-                        Button(role: .destructive) { updater.removeExclusion(name) } label: {
+                        Button(role: .destructive) { pendingUnprotect = name } label: {
                             Label("Unprotect", systemImage: "lock.open")
                         }
                     }
@@ -644,6 +646,29 @@ struct ProtectedAppsView: View {
             }
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
+        }
+        .alert(
+            "Unprotect \(pendingUnprotect ?? "this app")?",
+            isPresented: Binding(
+                get: { pendingUnprotect != nil },
+                set: { if !$0 { pendingUnprotect = nil } })) {
+            Button("Unprotect", role: .destructive) {
+                guard let name = pendingUnprotect else { return }
+                pendingUnprotect = nil
+                protectionFailure = ProtectedAppsSwipeAction.unprotect(name: name, updater: updater)
+            }
+            Button("Cancel", role: .cancel) { pendingUnprotect = nil }
+        } message: {
+            Text("all-the-plugins will be able to install or replace \(pendingUnprotect ?? "this app"). You can re-protect it later.")
+        }
+        .alert(
+            "Couldn’t update protection",
+            isPresented: Binding(
+                get: { protectionFailure != nil },
+                set: { if !$0 { protectionFailure = nil } })) {
+            Button("OK", role: .cancel) { protectionFailure = nil }
+        } message: {
+            Text(protectionFailure ?? "")
         }
     }
 
@@ -997,3 +1022,16 @@ struct ProtectedAppsAuditQAView: View {
     }
 }
 #endif
+
+
+/// Applies an Unprotect action and reports a user-visible failure instead of
+/// silently leaving the row unchanged when the updater refuses the mutation.
+@MainActor
+enum ProtectedAppsSwipeAction {
+    static func unprotect(name: String, updater: PluginUpdater) -> String? {
+        guard updater.removeExclusion(name) else {
+            return "Could not update protection for \(name). Try again when no install is running."
+        }
+        return nil
+    }
+}
