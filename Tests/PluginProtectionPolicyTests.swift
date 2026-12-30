@@ -2168,4 +2168,23 @@ private actor PluginInstallTestLatch {
         releaseContinuation?.resume()
         releaseContinuation = nil
     }
+
+    @MainActor
+    func testUnprotectActionReportsFailureWhileMutationGateIsActive() {
+        let suite = "ProtectedAppsSwipeActionTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let gate = PluginProtectionMutationGate()
+        let updater = PluginUpdater(persistenceDefaults: defaults, protectionMutationGate: gate)
+        XCTAssertTrue(updater.addExclusion("chess"))
+
+        XCTAssertTrue(gate.begin())
+        let failure = ProtectedAppsSwipeAction.unprotect(name: "chess", updater: updater)
+        XCTAssertNotNil(failure)
+        XCTAssertTrue(updater.isProtected("chess"))
+        gate.end()
+
+        XCTAssertNil(ProtectedAppsSwipeAction.unprotect(name: "chess", updater: updater))
+        XCTAssertFalse(updater.isProtected("chess"))
+    }
 }
