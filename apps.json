@@ -19,13 +19,21 @@
         "https://raw.githubusercontent.com/squazaryu/TumoCompanion/main/screenshots/settings.png",
         "https://raw.githubusercontent.com/squazaryu/TumoCompanion/main/screenshots/onboarding.png"
       ],
-      "version": "1.13.10",
-      "versionDate": "2026-12-22",
-      "versionDescription": "# TumoCompanion 1.13.10 (302)\n\n## Restore the original app icon\n\n- In Settings \u2192 Personalization \u2192 App icon, tap Dolphin to restore the pixel dolphin, even if it already has a checkmark.\n- Every deliberate selection now reaches iOS. A successful request no longer waits three extra seconds or shows an error just because iOS still reports the previous icon.\n- Keep the accepted choice when reopening Settings. Real iOS errors include the system code; no automatic retries are sent.\n\nRequires iOS 27.0 or later. Refresh the existing Feather source and sign the original IPA without overriding its icon. No reinstall, reset, firmware update or data migration is required.",
-      "downloadURL": "https://github.com/squazaryu/TumoCompanion/releases/download/v1.13.10/TumoCompanion-unsigned.ipa",
-      "size": 26741174,
+      "version": "1.13.11",
+      "versionDate": "2026-12-31",
+      "versionDescription": "# TumoCompanion 1.13.11 (303)\n\n## Safer unprotect and faster BLE installs\n\n- **Unprotect now asks for confirmation.** Tapping Unprotect on a protected app \u2014 from the row or the swipe action \u2014 shows an alert naming the app and explaining that all-the-plugins will be able to install or replace it. Choose Unprotect to continue or Cancel to keep it protected.\n- **Protection failures are visible.** If the updater refuses the change because an install is running, Companion now says so instead of silently leaving the row unchanged.\n- **BLE installs no longer pause before the first write.** Companion starts the transfer immediately instead of waiting up to three seconds for App Bridge v2 to negotiate. The on-device transfer indicator is queued until FAB2 and the transfer capability are ready, then appears once and keeps pulsing while the transfer is active.\n\nRequires iOS 27.0 or later. Refresh the existing Feather source and sign the original IPA. No reinstall, reset, firmware update or data migration is required.",
+      "downloadURL": "https://github.com/squazaryu/TumoCompanion/releases/download/v1.13.11/TumoCompanion-unsigned.ipa",
+      "size": 26748338,
       "minOSVersion": "27.0",
       "versions": [
+        {
+          "version": "1.13.11",
+          "date": "2026-12-31",
+          "localizedDescription": "# TumoCompanion 1.13.11 (303)\n\n## Safer unprotect and faster BLE installs\n\n- **Unprotect now asks for confirmation.** Tapping Unprotect on a protected app \u2014 from the row or the swipe action \u2014 shows an alert naming the app and explaining that all-the-plugins will be able to install or replace it. Choose Unprotect to continue or Cancel to keep it protected.\n- **Protection failures are visible.** If the updater refuses the change because an install is running, Companion now says so instead of silently leaving the row unchanged.\n- **BLE installs no longer pause before the first write.** Companion starts the transfer immediately instead of waiting up to three seconds for App Bridge v2 to negotiate. The on-device transfer indicator is queued until FAB2 and the transfer capability are ready, then appears once and keeps pulsing while the transfer is active.\n\nRequires iOS 27.0 or later. Refresh the existing Feather source and sign the original IPA. No reinstall, reset, firmware update or data migration is required.",
+          "downloadURL": "https://github.com/squazaryu/TumoCompanion/releases/download/v1.13.11/TumoCompanion-unsigned.ipa",
+          "size": 26748338,
+          "minOSVersion": "27.0"
+        },
         {
           "version": "1.13.10",
           "date": "2026-12-22",
