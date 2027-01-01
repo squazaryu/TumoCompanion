@@ -1,5 +1,5 @@
 {
-  "release_tag": "29dec2026p3",
+  "release_tag": "31dec2026",
   "stems": {
     "24cxxprog": "Programmers",
     "4inrow": "Board",
@@ -97,6 +97,7 @@
     "flame_rng": "Infrared",
     "flappy_bird": "Arcade",
     "flashlight": "GPIO",
+    "flip_clock": "Clocks",
     "flip_crypt": "Crypto",
     "flip_rob": "Infrared",
     "flip_tdi": "Programmers",
